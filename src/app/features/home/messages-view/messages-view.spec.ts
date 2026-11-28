@@ -6,6 +6,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { AuthService, ConfirmDialogService, CUPCAKE_CORE_CONFIG, ToastService } from '@noatgnu/cupcake-core';
 import { MessageThreadService, MessageService, UserBlockService } from '@noatgnu/cupcake-mint-chocolate';
 import { MessagesView } from './messages-view';
+import { ThreadReads } from '../../../shared/services/thread-reads';
 
 describe('MessagesView', () => {
   let component: MessagesView;
@@ -18,9 +19,11 @@ describe('MessagesView', () => {
   beforeEach(async () => {
     mockMessageThreadService = jasmine.createSpyObj('MessageThreadService', [
       'getMessageThreads',
-      'getMessageThread'
+      'getMessageThread',
+      'markThreadAsRead'
     ]);
     mockMessageThreadService.getMessageThreads.and.returnValue(of({ count: 0, results: [] }));
+    mockMessageThreadService.markThreadAsRead.and.returnValue(of({ message: 'Thread marked as read', lastReadAt: '' }));
 
     mockMessageService = jasmine.createSpyObj('MessageService', ['getMessages', 'createMessage']);
     mockMessageService.getMessages.and.returnValue(of({ count: 0, results: [] }));
@@ -130,5 +133,14 @@ describe('MessagesView', () => {
     await component.blockSender({ id: 'm2', sender: 4, senderUsername: 'ada' } as any);
 
     expect(mockUserBlockService.block).not.toHaveBeenCalled();
+  });
+
+  it('marks a thread read once its messages load, clearing its unread count', () => {
+    component.threads.set([{ id: 't1', unreadCount: 3 }, { id: 't2', unreadCount: 1 }] as any);
+    const before = TestBed.inject(ThreadReads).version();
+    component.loadMessages('t1');
+    expect(mockMessageThreadService.markThreadAsRead).toHaveBeenCalledWith('t1');
+    expect(component.threads().map(thread => thread.unreadCount)).toEqual([0, 1]);
+    expect(TestBed.inject(ThreadReads).version()).toBe(before + 1);
   });
 });

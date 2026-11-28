@@ -5,6 +5,7 @@ import { CUPCAKE_CORE_CONFIG } from '@noatgnu/cupcake-core';
 import { MessageThreadService } from '@noatgnu/cupcake-mint-chocolate';
 import { DropdownCoordinator } from '../../services/dropdown-coordinator';
 import { MessagingDropdown } from './messaging-dropdown';
+import { ThreadReads } from '../../services/thread-reads';
 
 describe('MessagingDropdown', () => {
   let component: MessagingDropdown;
@@ -48,5 +49,21 @@ describe('MessagingDropdown', () => {
 
   it('loadThreads calls MessageThreadService.getActiveThreads', () => {
     expect(mockThreadService.getActiveThreads).toHaveBeenCalled();
+  });
+
+  it('counts only unread messages', () => {
+    mockThreadService.getActiveThreads.and.returnValue(of({ count: 2, results: [
+      { id: 'a', messagesCount: 5, unreadCount: 2 },
+      { id: 'b', messagesCount: 3, unreadCount: 0 }
+    ] as any }));
+    component.loadRecentThreads();
+    expect(component.unreadCount()).toBe(2);
+  });
+
+  it('reloads the unread count when a thread is read', () => {
+    const calls = mockThreadService.getActiveThreads.calls.count();
+    TestBed.inject(ThreadReads).read();
+    TestBed.tick();
+    expect(mockThreadService.getActiveThreads.calls.count()).toBe(calls + 1);
   });
 });

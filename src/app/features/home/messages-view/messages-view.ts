@@ -7,6 +7,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { MessageThreadService, MessageService, UserBlockService } from '@noatgnu/cupcake-mint-chocolate';
 import { AuthService, ConfirmDialogService, ToastService } from '@noatgnu/cupcake-core';
 import type { MessageThread, Message } from '@noatgnu/cupcake-mint-chocolate';
+import { ThreadReads } from '../../../shared/services/thread-reads';
 
 @Component({
   selector: 'app-messages-view',
@@ -25,6 +26,7 @@ export class MessagesView implements OnInit {
   private confirmDialog = inject(ConfirmDialogService);
   private toastService = inject(ToastService);
   private authService = inject(AuthService);
+  private threadReads = inject(ThreadReads);
   readonly currentUser = this.authService.currentUser;
 
   threads = signal<MessageThread[]>([]);
@@ -124,11 +126,25 @@ export class MessagesView implements OnInit {
         this.messages.set(response.results);
         this.messagesTotal.set(response.count);
         this.loadingMessages.set(false);
+        this.markRead(threadId);
         setTimeout(() => this.scrollToBottom(), 100);
       },
       error: () => {
         this.loadingMessages.set(false);
       }
+    });
+  }
+
+  /**
+   * Mark a thread as read by the current user and clear its unread count.
+   */
+  markRead(threadId: string): void {
+    this.messageThreadService.markThreadAsRead(threadId).subscribe({
+      next: () => {
+        this.threads.update(threads => threads.map(thread => thread.id === threadId ? { ...thread, unreadCount: 0 } : thread));
+        this.threadReads.read();
+      },
+      error: () => {}
     });
   }
 

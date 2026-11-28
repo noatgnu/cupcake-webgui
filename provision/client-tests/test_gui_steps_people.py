@@ -152,6 +152,11 @@ def share_a_lab_group(owner, colleague, api_url):
     return group
 
 
+def unread_in(user, api_url, thread_id):
+    """How many messages of the thread the user has not read."""
+    return user.get(api_url + f"threads/{thread_id}/", timeout=30).json()["unread_count"]
+
+
 def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_url):
     owner, colleague, colleague_tab = lab["owner"], lab["editor"], member_cupcake
     title = unique("Sample shipment")
@@ -162,10 +167,20 @@ def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_ur
     try:
         created(owner.post(api_url + "messages/", json={"thread": thread["id"], "content": "Samples arrive Tuesday"},
                            timeout=30), "message")
+        assert unread_in(colleague, api_url, thread["id"]) == 1, "the new message is not unread"
         colleague_tab.open("home/messages", "app-messages-view", title)
+        badge = colleague_tab.page.locator("app-messaging-dropdown .badge")
+        expect(badge).to_be_visible()
+        unread_before = int(badge.inner_text())
+        colleague_tab.step("message-00-unread", "The messages button counts the messages you have not read yet")
         colleague_tab.page.get_by_text(title).filter(visible=True).first.click()
         expect(colleague_tab.page.get_by_text("Samples arrive Tuesday").first).to_be_visible()
-        colleague_tab.step("message-01-thread", "A message thread you take part in")
+        if unread_before > 1:
+            expect(badge).to_have_text(str(unread_before - 1))
+        else:
+            expect(badge).to_have_count(0)
+        assert unread_in(colleague, api_url, thread["id"]) == 0, "opening the thread did not mark it read"
+        colleague_tab.step("message-01-thread", "A message thread you take part in; opening it marks it read")
         box = colleague_tab.page.locator("textarea[placeholder='Type a message...'], input[placeholder='Type a message...']")
         box.first.fill("I will be in from 8")
         colleague_tab.step("message-02-reply", "Writing a reply; Ctrl+Enter sends it")

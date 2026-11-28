@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal, ElementRef, ViewChild, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, ElementRef, ViewChild, effect, untracked } from '@angular/core';
 
 import { Router } from '@angular/router';
 import { MessageThreadService } from '@noatgnu/cupcake-mint-chocolate';
 import type { MessageThread } from '@noatgnu/cupcake-mint-chocolate';
 import { DropdownCoordinator } from '../../services/dropdown-coordinator';
+import { ThreadReads } from '../../services/thread-reads';
 
 @Component({
   selector: 'app-messaging-dropdown',
@@ -12,10 +13,11 @@ import { DropdownCoordinator } from '../../services/dropdown-coordinator';
   styleUrl: './messaging-dropdown.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MessagingDropdown implements OnInit {
+export class MessagingDropdown {
   private messageThreadService = inject(MessageThreadService);
   private router = inject(Router);
   private dropdownCoordinator = inject(DropdownCoordinator);
+  private threadReads = inject(ThreadReads);
 
   @ViewChild('toggleButton', { read: ElementRef }) toggleButton?: ElementRef;
 
@@ -27,6 +29,10 @@ export class MessagingDropdown implements OnInit {
 
   constructor() {
     effect(() => {
+      this.threadReads.version();
+      untracked(() => this.loadRecentThreads());
+    });
+    effect(() => {
       const activeDropdown = this.dropdownCoordinator.getActiveDropdown();
       if (activeDropdown !== 'messaging') {
         this.isOpen.set(false);
@@ -34,16 +40,13 @@ export class MessagingDropdown implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    this.loadRecentThreads();
-  }
 
   loadRecentThreads(): void {
     this.loading.set(true);
     this.messageThreadService.getActiveThreads().subscribe({
       next: (response) => {
         this.threads.set(response.results.slice(0, 5));
-        const totalUnread = response.results.reduce((sum, thread) => sum + (thread.messagesCount || 0), 0);
+        const totalUnread = response.results.reduce((sum, thread) => sum + (thread.unreadCount || 0), 0);
         this.unreadCount.set(totalUnread);
         this.loading.set(false);
       },
