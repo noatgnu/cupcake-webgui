@@ -116,11 +116,18 @@ export class StoragePage {
     await expect(this.page.locator(".modal-title")).not.toBeVisible({ timeout: 10000 });
   }
 
-  async isNotifyOnLowStockChecked(reagentName: string): Promise<boolean> {
+  /**
+   * Opens the reagent's edit dialog and waits for its low stock notification to be on or off, then closes it.
+   */
+  async expectNotifyOnLowStock(reagentName: string, on: boolean): Promise<void> {
     await this.openEditReagentModal(reagentName);
-    const checked = await this.page.locator("#notifyOnLowStock").isChecked();
+    const checkbox = this.page.locator("#notifyOnLowStock");
+    if (on) {
+      await expect(checkbox).toBeChecked({ timeout: 5000 });
+    } else {
+      await expect(checkbox).not.toBeChecked({ timeout: 5000 });
+    }
     await this.page.getByRole("button", { name: "Cancel" }).click();
-    return checked;
   }
 
   async sendTestNotification(reagentName: string, alertType: "low_stock" | "expired" | "expiring_soon"): Promise<void> {

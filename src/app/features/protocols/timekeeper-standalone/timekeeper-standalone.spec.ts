@@ -89,4 +89,19 @@ describe('TimekeeperStandalone', () => {
     expect(component.newTimerName).toBe('');
     expect(component.showCreateForm()).toBeFalse();
   });
+
+  it('keeps a reset when the answer to the earlier pause arrives after it', () => {
+    const stopped = new Subject<any>();
+    mockTimeKeeperService.stopTimer.and.returnValue(stopped.asObservable());
+    mockTimeKeeperService.resetTimer.and.returnValue(of({ timeKeeper: { id: 8, started: false, currentDuration: 60, originalDuration: 60 } } as any));
+    component.timer.remoteTimeKeeper['8'] = { id: 8, originalDuration: 60, currentDuration: 60 } as any;
+    component.timer.timeKeeper['8'] = { started: true, current: 60, previousStop: 60, duration: 60, startTime: Date.now() - 2000 } as any;
+
+    component.pauseTimer(8);
+    component.resetTimer(8);
+    stopped.next({ timeKeeper: { id: 8, started: false, currentDuration: 58, originalDuration: 60 } });
+
+    expect(component.timer.timeKeeper['8'].current).toBe(60);
+  });
 });
+

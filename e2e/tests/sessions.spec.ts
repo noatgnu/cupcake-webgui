@@ -120,8 +120,7 @@ test.describe("sessions", () => {
       await session.pauseStepTimer();
       await session.resetStepTimer();
       await expect(adminPage.getByTitle("Start Timer")).toBeVisible({ timeout: 5000 });
-      const resetDisplay = await session.getStepTimerDisplay();
-      expect(resetDisplay).toMatch(/00:10:0[01]/);
+      await expect(adminPage.locator("span.font-monospace").first()).toHaveText(/00:10:0[01]/, { timeout: 5000 });
     });
 
     test("start after reset begins countdown from full duration", async ({ adminPage }) => {

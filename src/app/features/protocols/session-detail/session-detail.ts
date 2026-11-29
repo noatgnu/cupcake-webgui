@@ -1038,6 +1038,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
     const doStart = (timekeeperId: number) => {
       this.timeKeeperService.startTimer(timekeeperId).subscribe({
         next: (response) => {
+          this.lastLocalTimerAction = Date.now();
           this.timer.remoteTimeKeeper[stepId.toString()] = response.timeKeeper;
           const utcDate = new Date(response.timeKeeper.startTime).getTime();
           this.timer.timeKeeper[stepId.toString()].previousStop = this.timer.timeKeeper[stepId.toString()].current;
@@ -1048,6 +1049,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
           }
         },
         error: () => {
+          this.lastLocalTimerAction = Date.now();
           this.toastService.error('Failed to start timer');
         }
       });
@@ -1084,12 +1086,14 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
           }
         },
         error: () => {
+          this.lastLocalTimerAction = Date.now();
           this.toastService.error('Failed to start timer');
         }
       });
     } else if (remoteTimer.started) {
       this.timeKeeperService.resetTimer(remoteTimer.id).subscribe({
         next: (response) => {
+          this.lastLocalTimerAction = Date.now();
           this.timer.remoteTimeKeeper[stepId.toString()] = response.timeKeeper;
           const dur = response.timeKeeper.currentDuration ?? step.stepDuration ?? 0;
           this.timer.timeKeeper[stepId.toString()].current = dur;
@@ -1097,6 +1101,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
           doStart(remoteTimer.id);
         },
         error: () => {
+          this.lastLocalTimerAction = Date.now();
           this.toastService.error('Failed to reset timer');
         }
       });
@@ -1114,9 +1119,11 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
       const timeKeeperId = this.timer.remoteTimeKeeper[stepId.toString()].id;
       this.timeKeeperService.stopTimer(timeKeeperId).subscribe({
         next: (response) => {
+          this.lastLocalTimerAction = Date.now();
           this.timer.remoteTimeKeeper[stepId.toString()] = response.timeKeeper;
         },
         error: () => {
+          this.lastLocalTimerAction = Date.now();
           this.toastService.error('Failed to pause timer');
         }
       });
@@ -1137,10 +1144,12 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
     if (remoteTimer) {
       this.timeKeeperService.resetTimer(remoteTimer.id).subscribe({
         next: (response) => {
+          this.lastLocalTimerAction = Date.now();
           this.timer.remoteTimeKeeper[stepId.toString()] = response.timeKeeper;
           this.toastService.success('Timer reset successfully');
         },
         error: (err) => {
+          this.lastLocalTimerAction = Date.now();
           this.toastService.error('Failed to reset timer on server');
         }
       });

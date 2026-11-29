@@ -86,8 +86,7 @@ test.describe("timekeepers", () => {
     await page.pauseSelectedTimer();
     await page.resetSelectedTimer();
     await expect(adminPage.getByTitle("Start")).toBeVisible({ timeout: 5000 });
-    const timeAfterReset = await page.getDisplayedTime();
-    expect(timeAfterReset).toContain('01:00');
+    await expect(adminPage.locator(".timer-time-display-large")).toContainText("01:00", { timeout: 5000 });
   });
 
   test("start timer after reset starts from full duration", async ({ adminPage }) => {

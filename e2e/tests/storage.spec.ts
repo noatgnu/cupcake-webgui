@@ -171,7 +171,7 @@ test.describe("storage", () => {
 
       await storage.goto();
       await storage.open(NOTIF_FREEZER_NAME);
-      expect(await storage.isNotifyOnLowStockChecked(NOTIF_REAGENT_NAME)).toBe(true);
+      await storage.expectNotifyOnLowStock(NOTIF_REAGENT_NAME, true);
     });
 
     test("sending a test low stock notification shows confirmation toast", async ({ adminPage }) => {

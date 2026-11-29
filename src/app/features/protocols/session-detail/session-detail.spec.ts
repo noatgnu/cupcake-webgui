@@ -161,4 +161,33 @@ describe('SessionDetail', () => {
 
     expect(copy.calls.mostRecent().args[0]).toContain('/protocols/sessions/a1b2c3d4-0000-4000-8000-000000000000?annotationId=7');
   });
+
+  it('keeps a reset when a live update sent before the server confirmed it arrives with the old time', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-11-29T18:00:00Z'));
+    try {
+      const timeKeepers = TestBed.inject(TimeKeeperService) as any;
+      const reset = new Subject<any>();
+      const liveUpdate = new Subject<any>();
+      timeKeepers.resetTimer = jasmine.createSpy('resetTimer').and.returnValue(reset.asObservable());
+      timeKeepers.getTimeKeepersBySession = jasmine.createSpy('getTimeKeepersBySession').and.returnValue(liveUpdate.asObservable());
+      component.session.set({ id: 3 } as any);
+      component.sections.set([{ id: 1 } as any]);
+      component.steps.set(new Map([[1, [{ id: 5, stepDuration: 600 } as any]]]));
+      component.timer.timeKeeper['5'] = { started: false, current: 597.99, previousStop: 597.99, duration: 600, startTime: 0 } as any;
+      component.timer.remoteTimeKeeper['5'] = { id: 1, step: 5 } as any;
+
+      component.resetTimer(5);
+      jasmine.clock().tick(20);
+      component.loadTimersFromBackend(true);
+      jasmine.clock().tick(20);
+      reset.next({ timeKeeper: { id: 1, step: 5, started: false, currentDuration: 600 } });
+      liveUpdate.next({ count: 1, results: [{ id: 1, step: 5, started: false, currentDuration: 597.99 }] });
+
+      expect(component.timer.timeKeeper['5'].current).toBe(600);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });
+

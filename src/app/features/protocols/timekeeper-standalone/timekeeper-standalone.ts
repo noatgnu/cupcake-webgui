@@ -138,12 +138,32 @@ export class TimekeeperStandalone implements OnInit, OnDestroy {
     });
   }
 
+  private timerActions = new Map<number, number>();
+
+  /**
+   * Record a new action on a timer and return its number, so answers to earlier actions can be told apart.
+   */
+  private beginTimerAction(id: number): number {
+    const action = (this.timerActions.get(id) ?? 0) + 1;
+    this.timerActions.set(id, action);
+    return action;
+  }
+
+  /**
+   * Whether no later action has been taken on the timer since this one.
+   */
+  private isLatestTimerAction(id: number, action: number): boolean {
+    return this.timerActions.get(id) === action;
+  }
+
   startTimer(id: number): void {
     const tk = this.timer.remoteTimeKeeper[id.toString()];
     if (!tk) return;
 
+    const action = this.beginTimerAction(id);
     this.timeKeeperService.startTimer(tk.id).subscribe({
       next: (response) => {
+        if (!this.isLatestTimerAction(id, action)) return;
         this.timer.remoteTimeKeeper[id.toString()] = response.timeKeeper;
         const utcDate = new Date(response.timeKeeper.startTime).getTime();
         this.timer.timeKeeper[id.toString()].previousStop = this.timer.timeKeeper[id.toString()].current;
@@ -173,8 +193,10 @@ export class TimekeeperStandalone implements OnInit, OnDestroy {
     this.timer.timeKeeper[id.toString()].current = currentRemaining;
     this.timer.timeKeeper[id.toString()].previousStop = currentRemaining;
 
+    const action = this.beginTimerAction(id);
     this.timeKeeperService.stopTimer(tk.id).subscribe({
       next: (response) => {
+        if (!this.isLatestTimerAction(id, action)) return;
         this.timer.remoteTimeKeeper[id.toString()] = response.timeKeeper;
         if (response.timeKeeper.currentDuration !== undefined && response.timeKeeper.currentDuration !== null) {
           this.timer.timeKeeper[id.toString()].current = response.timeKeeper.currentDuration;
@@ -201,8 +223,10 @@ export class TimekeeperStandalone implements OnInit, OnDestroy {
     this.timer.timeKeeper[id.toString()].started = false;
     this.timer.timeKeeper[id.toString()].duration = originalDuration;
 
+    const action = this.beginTimerAction(id);
     this.timeKeeperService.resetTimer(tk.id).subscribe({
       next: (response) => {
+        if (!this.isLatestTimerAction(id, action)) return;
         this.timer.remoteTimeKeeper[id.toString()] = response.timeKeeper;
         this.timekeepers.update(tks =>
           tks.map(t => t.id === id ? response.timeKeeper : t)
