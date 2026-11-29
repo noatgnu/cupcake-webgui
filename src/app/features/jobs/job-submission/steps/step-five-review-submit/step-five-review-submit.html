@@ -32,6 +32,8 @@
 
     <app-metadata-table-editor
       [tableId]="state.metadataTableId()!"
+      [labGroupId]="state.selectedLabGroupId()"
+      [labGroupName]="state.labGroupSearchTerm()"
       [canEditStaffOnly]="false">
     </app-metadata-table-editor>
   }

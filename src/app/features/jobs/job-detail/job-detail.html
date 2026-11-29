@@ -267,6 +267,8 @@
 
               <app-metadata-table-editor
                 [tableId]="job()!.metadataTable!"
+                [labGroupId]="job()!.labGroup ?? null"
+                [labGroupName]="job()!.labGroupName ?? ''"
                 [canEditStaffOnly]="hasStaffAccess()"
                 [showStaffOnlyFilter]="hasStaffAccess()">
               </app-metadata-table-editor>

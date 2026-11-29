@@ -7,10 +7,9 @@ under steps-vanilla/. The tables are deleted afterwards. Needs CUPCAKE_ALLOW_WRI
 
 import csv
 import re
-import time
-from urllib.parse import urlsplit
 
 import pytest
+from async_files import exported_sdrf
 from example_sdrf import EXAMPLE_SDRF, ROWS, STUDY
 from playwright.sync_api import expect
 from steps_support import browser, confirm_with, modal, owner_vanilla, retype  # noqa: F401
@@ -221,22 +220,4 @@ def test_pooling_samples(owner_vanilla, study_table, api_url, lab):
     members = [row for row in exported[1:] if row[header.index("source name")] in ("T-HEp3 #1", "T-HEp3 #2")]
     assert {row[header.index("characteristics[pooled sample]")] for row in members} == {"not pooled"}, members
 
-
-def exported_sdrf(owner, api_url, table):
-    """The table's SDRF file from the background export the app uses, with its pools."""
-    queued = owner.post(api_url + "async-export/sdrf_file/", json={
-        "metadata_table_id": table["id"], "metadata_column_ids": [column["id"] for column in table["columns"]],
-        "sample_number": table["sample_count"], "include_pools": True}, timeout=30)
-    assert queued.status_code in (200, 201, 202), f"queuing the export failed: {queued.status_code} {queued.text[:200]}"
-    task_id = queued.json()["task_id"]
-    for _ in range(120):
-        task = owner.get(api_url + f"async-tasks/{task_id}/", timeout=30).json()
-        if task["status"] in ("SUCCESS", "FAILURE"):
-            break
-        time.sleep(1)
-    assert task["status"] == "SUCCESS", f"the export failed: {task}"
-    link = urlsplit(owner.get(api_url + f"async-tasks/{task_id}/download_url/", timeout=30).json()["download_url"])
-    downloaded = owner.get(api_url.split("/api/v1/")[0] + link.path + "?" + link.query, timeout=60)
-    assert downloaded.status_code == 200, f"downloading the export failed: {downloaded.status_code}"
-    return downloaded.content.decode("utf-8")
 

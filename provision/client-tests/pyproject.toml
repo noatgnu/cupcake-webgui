@@ -11,6 +11,7 @@ requests = "^2.32"
 websockets = "^14.0"
 pytest = "^8.3"
 playwright = "^1.65.1"
+openpyxl = "^3.1.5"
 
 [tool.pytest.ini_options]
 markers = [

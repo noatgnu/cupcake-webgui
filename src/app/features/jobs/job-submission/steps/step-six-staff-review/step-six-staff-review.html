@@ -15,6 +15,8 @@
   @if (state.metadataTableId()) {
     <app-metadata-table-editor
       [tableId]="state.metadataTableId()!"
+      [labGroupId]="state.selectedLabGroupId()"
+      [labGroupName]="state.labGroupSearchTerm()"
       [showStaffOnlyFilter]="true"
       [canEditStaffOnly]="true">
     </app-metadata-table-editor>

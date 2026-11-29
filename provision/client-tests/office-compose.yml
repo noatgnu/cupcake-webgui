@@ -1,0 +1,30 @@
+name: cupcake-office
+
+services:
+  collabora:
+    image: collabora/code:latest
+    ports:
+      - "127.0.0.1:9980:9980"
+    environment:
+      aliasgroup1: http://wopi:8765
+      extra_params: >-
+        --o:ssl.enable=false --o:ssl.termination=false --o:welcome.enable=false --o:home_mode.enable=true
+        --o:net.frame_ancestors=http://localhost:8765
+    cap_add:
+      - MKNOD
+
+  wopi:
+    image: python:3.13-alpine
+    command: ["python", "/app/wopi_host.py", "/data", "8765"]
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      WOPI_BASE_URL: http://wopi:8765
+      COLLABORA_URL: http://localhost:9980
+      COLLABORA_INTERNAL_URL: http://collabora:9980
+    volumes:
+      - ./wopi_host.py:/app/wopi_host.py:ro
+      - office-files:/data
+
+volumes:
+  office-files:

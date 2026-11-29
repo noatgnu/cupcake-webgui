@@ -47,6 +47,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
   @Input() showStaffOnlyFilter = false;
   @Input() readonlyMode = false;
   @Input() canEditStaffOnly = false;
+  @Input() labGroupId: number | null = null;
+  @Input() labGroupName = '';
   @ViewChild('sdrfFileInput') sdrfFileInput!: ElementRef<HTMLInputElement>;
   @ViewChild('excelFileInput') excelFileInput!: ElementRef<HTMLInputElement>;
 
@@ -279,6 +281,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       currentValue: currentValue,
       context: 'table',
       tableId: table.id,
+      labGroupId: this.labGroupId ?? table.labGroup,
+      labGroupName: this.labGroupId ? this.labGroupName : table.labGroupName,
       enableMultiSampleEdit: false,
       allowNotApplicable: column.notApplicable,
       allowNotAvailable: column.notAvailable,
@@ -332,6 +336,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       currentValue: column.value || '',
       context: 'table',
       tableId: table.id,
+      labGroupId: this.labGroupId ?? table.labGroup,
+      labGroupName: this.labGroupId ? this.labGroupName : table.labGroupName,
       enableMultiSampleEdit: true,
       allowNotApplicable: column.notApplicable,
       allowNotAvailable: column.notAvailable,
@@ -736,6 +742,13 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
     });
 
     modalRef.componentInstance.tableId = this.tableId;
+    const contextId = this.labGroupId ?? this.table()?.labGroup;
+    if (contextId) {
+      modalRef.componentInstance.contextLabGroup = {
+        id: contextId,
+        name: (this.labGroupId ? this.labGroupName : this.table()?.labGroupName) || 'This lab group'
+      };
+    }
 
     modalRef.result.then((options: ExcelExportOptions) => {
       if (options) {
@@ -998,6 +1011,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       currentValue: poolColumn.value || '',
       context: 'pool',
       tableId: table.id,
+      labGroupId: this.labGroupId ?? table.labGroup,
+      labGroupName: this.labGroupId ? this.labGroupName : table.labGroupName,
       poolId: pool.id,
       allowNotApplicable: poolColumn.notApplicable,
       allowNotAvailable: poolColumn.notAvailable,
