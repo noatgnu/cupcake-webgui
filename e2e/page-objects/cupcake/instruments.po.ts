@@ -2,7 +2,7 @@
  * Page object for instruments (/instruments).
  */
 import { Page, expect } from "@playwright/test";
-import { fillReliably } from "./utils";
+import { acceptConfirmation, fillReliably } from "./utils";
 
 export class InstrumentsPage {
   constructor(private readonly page: Page) {}
@@ -96,9 +96,9 @@ export class InstrumentsPage {
   }
 
   async deleteBooking(description: string): Promise<void> {
-    this.page.once("dialog", dialog => dialog.accept());
     const refreshWait = this.page.waitForResponse(resp => resp.url().includes("/instrument-usage/") && resp.request().method() === "GET", { timeout: 30000 });
     await this.bookingRow(description).getByTitle("Delete").click();
+    await acceptConfirmation(this.page);
     await refreshWait;
   }
 

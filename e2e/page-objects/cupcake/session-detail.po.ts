@@ -2,7 +2,7 @@
  * Page object for session detail (/protocols/sessions/:id).
  */
 import { Page, expect, Download } from "@playwright/test";
-import { fillReliably } from "./utils";
+import { acceptConfirmation, fillReliably } from "./utils";
 
 export class SessionDetailPage {
   constructor(private readonly page: Page) {}
@@ -94,9 +94,9 @@ export class SessionDetailPage {
   }
 
   async deleteCurrentAnnotation(): Promise<void> {
-    this.page.once("dialog", dialog => dialog.accept());
     const refreshWait = this.page.waitForResponse(resp => resp.url().includes("/step-annotations/") && resp.request().method() === "GET", { timeout: 30000 });
     await this.annotationItem().getByTitle("Delete annotation").click();
+    await acceptConfirmation(this.page);
     await refreshWait;
   }
 

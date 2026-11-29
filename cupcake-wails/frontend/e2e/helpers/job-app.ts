@@ -118,13 +118,14 @@ export async function startJobWithMetadataTable(
 }
 
 /**
- * Imports a file through the embedded metadata editor. The editor asks with the native
- * confirm() dialog, which cannot be clicked from automation, so it is answered with "OK".
+ * Imports a file through the embedded metadata editor and confirms the import in its dialog.
  */
 export async function editorImport(kind: ImportKind, filename: string, content: Buffer): Promise<void> {
-  await mcp.evaluate('window.confirm = () => true;', MAIN);
   const input = EDITOR_INPUTS[kind];
   await mcp.uploadFile(input.selector, filename, content, input.mimeType, MAIN);
+  const confirm = 'ngb-modal-window .modal-footer .btn:last-child';
+  expectTrue(await mcp.waitForElement(confirm, 15000, MAIN), 'The import confirmation did not open');
+  expectTrue(await mcp.clickUntilGone(confirm, 'ngb-modal-window', MAIN), 'The import confirmation did not close');
 }
 
 /**

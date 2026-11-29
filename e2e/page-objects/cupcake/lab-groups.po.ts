@@ -28,12 +28,9 @@ export class LabGroupsPage {
   }
 
   /**
-   * Invites a user from the currently open lab group. Invites only ever
-   * create a pending LabGroupInvitation (regardless of inviter staff status),
-   * so this returns the created invitation id for a test to drive the
-   * separate accept flow as the invited user.
+   * Adds a user to the currently open lab group as staff, who add members directly instead of inviting them.
    */
-  async inviteUser(username: string): Promise<number> {
+  async addMember(username: string): Promise<void> {
     await this.page.getByRole("button", { name: /add member|invite/i }).click();
     await this.page.locator(".modal-title").waitFor();
     await fillReliably(this.page.locator("#search"), username);
@@ -42,11 +39,10 @@ export class LabGroupsPage {
     await row.locator('input[type="radio"]').check();
 
     const [response] = await Promise.all([
-      this.page.waitForResponse(resp => resp.url().includes("/invite_user/") && resp.request().method() === "POST"),
-      this.page.getByRole("button", { name: /add member|send invitation/i }).click(),
+      this.page.waitForResponse(resp => resp.url().includes("/add_member/") && resp.request().method() === "POST"),
+      this.page.locator(".modal-footer").getByRole("button", { name: /add member/i }).click(),
     ]);
+    expect(response.ok()).toBeTruthy();
     await expect(this.page.locator(".modal-title")).not.toBeVisible({ timeout: 10000 });
-    const body = await response.json();
-    return body.id;
   }
 }

@@ -1,4 +1,4 @@
-import { Locator } from "@playwright/test";
+import { Locator, Page, expect } from "@playwright/test";
 
 /**
  * Fills a locator and verifies the value actually stuck, re-filling if not.
@@ -17,3 +17,12 @@ export async function fillReliably(locator: Locator, value: string, attempts = 5
   }
   throw new Error(`fillReliably: value did not stick after ${attempts} attempts: ${value}`);
 }
+
+/**
+ * Confirms the app's confirmation dialog, which replaces the browser's confirm(), and waits for it to close.
+ */
+export async function acceptConfirmation(page: Page): Promise<void> {
+  await page.locator("ngb-modal-window").last().locator(".modal-footer button").last().click();
+  await expect(page.locator("ngb-modal-window")).toHaveCount(0, { timeout: 10000 });
+}
+

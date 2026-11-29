@@ -5,7 +5,10 @@ Each test starts from a table filled from the example SDRF file. With CUPCAKE_SC
 under steps-vanilla/. The tables are deleted afterwards. Needs CUPCAKE_ALLOW_WRITES=1 and Chromium for Playwright.
 """
 
+import csv
 import re
+import time
+from urllib.parse import urlsplit
 
 import pytest
 from example_sdrf import EXAMPLE_SDRF, ROWS, STUDY
@@ -147,7 +150,8 @@ def test_correcting_a_value_everywhere_with_search_and_replace(owner_vanilla, st
 def test_auto_filling_a_column(owner_vanilla, study_table, api_url, lab):
     tab, owner = owner_vanilla, lab["owner"]
     column = "comment[fraction identifier]"
-    assert columns_named(study_table, column)[0]["value"] == "not applicable"
+    before = columns_named(study_table, column)[0]
+    assert before["value"] == "not applicable" or (not before["value"] and before["not_applicable"]), before
     tab.open(f"metadata-tables/{study_table['id']}", "ccv-metadata-table-details", study_table["name"])
     tab.page.get_by_role("button", name=re.compile("List")).first.click()
     tab.page.locator("input[placeholder='Filter columns...']").fill("fraction")
@@ -165,3 +169,74 @@ def test_auto_filling_a_column(owner_vanilla, study_table, api_url, lab):
     saved = columns_named(owner.get(api_url + f"metadata-tables/{study_table['id']}/", timeout=30).json(), column)
     filled = {int(item["samples"]): item["value"] for item in saved[0]["modifiers"]}
     assert filled == {index: "1" for index in range(1, len(ROWS) + 1)}, f"not every sample was filled: {filled}"
+
+
+def test_pooling_samples(owner_vanilla, study_table, api_url, lab):
+    tab, owner = owner_vanilla, lab["owner"]
+    tab.open(f"metadata-tables/{study_table['id']}", "ccv-metadata-table-details", study_table["name"])
+    tab.page.get_by_role("button", name=re.compile("Create Pool")).first.click()
+    dialog = modal(tab)
+    expect(dialog.locator("#poolName")).to_have_class(re.compile(r"\bng-pristine\b"))
+    dialog.locator("#poolName").fill("T-HEp3 reference")
+    dialog.locator("#isReference").check()
+    for name in ("T-HEp3 #1", "T-HEp3 #2"):
+        dialog.locator("tr", has_text=name).locator("input[type='checkbox']").check()
+    tab.step("table-pool-01-new", "Naming the pool and ticking the samples it is made from")
+    dialog.get_by_role("button", name=re.compile("Pooled & Independent")).click()
+    expect(dialog.locator("#pooledAndIndependentSamples")).to_have_value(re.compile(r"^3,\s*4$"))
+    tab.step("table-pool-01b-assigned", "The samples assigned as pooled and independent: they are also run on their own")
+    dialog.get_by_role("button", name=re.compile("Create Pool")).click()
+    expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
+
+    pools = [pool for pool in results(owner.get(api_url + "sample-pools/", params={
+        "metadata_table": study_table["id"], "limit": 10}, timeout=30)) if pool["pool_name"] == "T-HEp3 reference"]
+    assert pools, "the pool was not created"
+    values = {column["name"]: column["value"] for column in pools[0]["metadata_columns"]}
+    assert values["characteristics[pooled sample]"] == "SN=T-HEp3 #1;SN=T-HEp3 #2", values
+    assert values["characteristics[organism]"] == "homo sapiens", values
+    assert values["characteristics[biological replicate]"] == "pooled", values
+    assert values["comment[data file]"] == "", values
+
+    pool_file = "180615_554_AN_Tref.raw"
+    tab.page.locator("[title='Click to edit comment[data file] for pool T-HEp3 reference']").first.click()
+    dialog = modal(tab)
+    retype(dialog.locator("#metadataValue"), pool_file)
+    tab.step("table-pool-02-own-run", "Giving the pool its own data file; values its samples share are filled in")
+    dialog.get_by_role("button", name=re.compile("Save Value")).click()
+    expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
+    edited = owner.get(api_url + f"sample-pools/{pools[0]['id']}/", timeout=30).json()
+    saved_file = [column for column in edited["metadata_columns"] if column["name"] == "comment[data file]"]
+    assert saved_file and saved_file[0]["value"] == pool_file, f"the pool's data file was not saved: {saved_file}"
+    tab.page.get_by_text("T-HEp3 reference").first.scroll_into_view_if_needed()
+    tab.step("table-pool-03-pools", "The pool in the Sample Pool table: pooled where its samples differ")
+
+    exported = list(csv.reader(exported_sdrf(owner, api_url, study_table).splitlines(), delimiter="\t"))
+    header = exported[0]
+    pool_rows = [row for row in exported[1:] if row[header.index("source name")] == "T-HEp3 reference"]
+    assert len(pool_rows) == 1, f"expected one pool row: {pool_rows}"
+    pool_row = dict(zip(header, pool_rows[0]))
+    assert pool_row["characteristics[pooled sample]"] == "SN=T-HEp3 #1;SN=T-HEp3 #2", pool_row
+    assert pool_row["characteristics[biological replicate]"] == "pooled", pool_row
+    assert pool_row["comment[data file]"] == pool_file, pool_row
+    members = [row for row in exported[1:] if row[header.index("source name")] in ("T-HEp3 #1", "T-HEp3 #2")]
+    assert {row[header.index("characteristics[pooled sample]")] for row in members} == {"not pooled"}, members
+
+
+def exported_sdrf(owner, api_url, table):
+    """The table's SDRF file from the background export the app uses, with its pools."""
+    queued = owner.post(api_url + "async-export/sdrf_file/", json={
+        "metadata_table_id": table["id"], "metadata_column_ids": [column["id"] for column in table["columns"]],
+        "sample_number": table["sample_count"], "include_pools": True}, timeout=30)
+    assert queued.status_code in (200, 201, 202), f"queuing the export failed: {queued.status_code} {queued.text[:200]}"
+    task_id = queued.json()["task_id"]
+    for _ in range(120):
+        task = owner.get(api_url + f"async-tasks/{task_id}/", timeout=30).json()
+        if task["status"] in ("SUCCESS", "FAILURE"):
+            break
+        time.sleep(1)
+    assert task["status"] == "SUCCESS", f"the export failed: {task}"
+    link = urlsplit(owner.get(api_url + f"async-tasks/{task_id}/download_url/", timeout=30).json()["download_url"])
+    downloaded = owner.get(api_url.split("/api/v1/")[0] + link.path + "?" + link.query, timeout=60)
+    assert downloaded.status_code == 200, f"downloading the export failed: {downloaded.status_code}"
+    return downloaded.content.decode("utf-8")
+

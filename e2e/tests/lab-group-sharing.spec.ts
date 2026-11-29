@@ -18,7 +18,7 @@ test.describe("lab group sharing", () => {
     await labGroups.goto();
     await labGroups.create(LAB_GROUP_NAME);
     await labGroups.open(LAB_GROUP_NAME);
-    const invitationId = await labGroups.inviteUser("testuser");
+    await labGroups.addMember("testuser");
 
     const storage = new StoragePage(adminCtxPage);
     await storage.goto();
@@ -27,14 +27,6 @@ test.describe("lab group sharing", () => {
     await storage.addReagent(REAGENT_NAME, 100, "mg");
 
     await adminCtx.close();
-
-    // testuser accepts the invitation so they become a real lab group member.
-    const userCtx = await browser.newContext({ storageState: path.join(__dirname, "../auth-states/user.json") });
-    const userCtxPage = await userCtx.newPage();
-    await userCtxPage.goto(`/#/lab-groups/invitations/${invitationId}/accept`);
-    await userCtxPage.getByRole("button", { name: "Accept" }).click();
-    await expect(userCtxPage).toHaveURL(/\/home\/lab-groups/, { timeout: 10000 });
-    await userCtx.close();
   });
 
   test("non-shared storage object is not visible to a lab group member", async ({ userPage }) => {

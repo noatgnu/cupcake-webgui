@@ -45,12 +45,13 @@ test.describe("storage", () => {
   });
 
   test("update reagent quantity", async ({ adminPage }) => {
+    const reagentName = `${REAGENT_NAME} for update`;
     const storage = new StoragePage(adminPage);
     await storage.goto();
     await storage.open(FREEZER_NAME);
-    await storage.addReagent(REAGENT_NAME, 100, "uL");
+    await storage.addReagent(reagentName, 100, "uL");
 
-    const reagentRow = adminPage.locator("tr, [role='row']").filter({ hasText: REAGENT_NAME }).first();
+    const reagentRow = adminPage.locator("tr, [role='row']").filter({ hasText: reagentName }).first();
     const editBtn = reagentRow.getByRole("button", { name: /edit|update/i });
     if (await editBtn.isVisible({ timeout: 3000 })) {
       await editBtn.click();
