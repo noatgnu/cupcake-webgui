@@ -74,7 +74,8 @@ def test_the_workbook_holds_the_samples_and_offers_favourites_at_every_level(lab
                                                                            favourite_organisms):
     group, favourites = favourite_organisms
     workbook = load_workbook(io.BytesIO(exported(lab["owner"], api_url, study_table, "excel", [group["id"]])))
-    assert {"main", "hidden", "id_metadata_column_map"} <= set(workbook.sheetnames), workbook.sheetnames
+    assert {"main", "hidden", "id_metadata_column_map", "options"} <= set(workbook.sheetnames), workbook.sheetnames
+    assert workbook["options"].sheet_state == "veryHidden", workbook["options"].sheet_state
     main = workbook["main"]
     visible = [column["name"] for column in study_table["columns"] if not column["hidden"]]
     assert set(visible) <= set(headers_of(main)), headers_of(main)
