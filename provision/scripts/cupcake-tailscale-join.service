@@ -1,0 +1,9 @@
+[Unit]
+Description=Join the tailnet with the auth key from first boot
+After=network-online.target tailscaled.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/cupcake/tailscale-authkey
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cupcake-tailscale-join

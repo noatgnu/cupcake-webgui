@@ -1,0 +1,21 @@
+#!/bin/bash
+# Join the tailnet with the auth key kept from first boot; the key is deleted once the appliance is connected.
+set -u
+
+KEY_FILE=/var/lib/cupcake/tailscale-authkey
+
+[ -s "$KEY_FILE" ] || exit 0
+
+if [ "$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("BackendState", ""))' 2>/dev/null)" = Running ]; then
+    rm -f "$KEY_FILE"
+    exit 0
+fi
+
+if tailscale up --authkey "$(cat "$KEY_FILE")" --ssh --timeout="${1:-60s}"; then
+    rm -f "$KEY_FILE"
+    echo "Tailscale connected"
+    systemctl start --no-block cupcake-tailscale-https.service || true
+else
+    echo "Tailscale did not connect yet; trying again in a minute. Details: tailscale status"
+fi
+exit 0

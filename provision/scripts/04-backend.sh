@@ -130,12 +130,9 @@ TAILSCALE_CONFIG=/opt/cupcake/tailscale-auth.txt
 if [ -f "$TAILSCALE_CONFIG" ]; then
     AUTHKEY=$(grep "^AUTHKEY=" "$TAILSCALE_CONFIG" | cut -d= -f2-)
     if [ -n "$AUTHKEY" ]; then
-        if tailscale up --authkey "$AUTHKEY" --ssh --timeout=90s; then
-            echo "Tailscale connected"
-            systemctl start --no-block cupcake-tailscale-https.service || true
-        else
-            echo "Tailscale did not connect; check the auth key and network"
-        fi
+        install -d -m 700 /var/lib/cupcake
+        (umask 077; printf '%s' "$AUTHKEY" > /var/lib/cupcake/tailscale-authkey)
+        /usr/local/sbin/cupcake-tailscale-join 90s
     fi
     rm -f "$TAILSCALE_CONFIG"
 fi

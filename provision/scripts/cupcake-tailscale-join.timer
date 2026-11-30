@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry joining the tailnet until the appliance is connected
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target

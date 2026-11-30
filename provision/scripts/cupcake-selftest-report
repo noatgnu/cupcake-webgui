@@ -225,6 +225,7 @@ def tailscale():
         "online": node.get("Online"),
         "tailnet": (status.get("CurrentTailnet") or {}).get("Name"),
         "health": status.get("Health") or [],
+        "join_pending": os.path.exists("/var/lib/cupcake/tailscale-authkey"),
         "first_boot_log": [
             line for line in (read("/var/log/cupcake/first-boot.log") or "").splitlines()
             if "tailscale" in line.lower()
@@ -356,6 +357,8 @@ def summary(report):
                    f" {', '.join(tailscale_facts.get('addresses') or [])}" if joined else "")
             )
             lines.extend(f"  tailscale health: {issue}" for issue in tailscale_facts.get("health", []))
+            if tailscale_facts.get("join_pending"):
+                lines.append("  tailscale: the auth key is kept and joining is retried every minute until connected")
             lines.extend(f"  first-boot: {line}" for line in tailscale_facts.get("first_boot_log", []))
         lines.extend(f"  failed unit: {unit['unit']}" for unit in stage_facts.get("failed_units", []))
     return "\n".join(lines) + "\n"
