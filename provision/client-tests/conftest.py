@@ -225,18 +225,25 @@ def screenshots(host):
         manifest_file.write_text(json.dumps(manifest, indent=2) + "\n")
 
 
+PEOPLE = {"owner": ("John", "Doe"), "editor": ("Jane", "Doe"), "viewer": ("Johnny", "Doe"), "outsider": ("Janie", "Doe")}
+"""The names given to the throwaway users of each role; other roles get one of these at random."""
+
+
 @pytest.fixture(scope="session")
 def make_user(api, api_url, cleanup):
     """Create a throwaway user and return a logged-in client for it; users are deleted when the run ends."""
 
     def make(role):
-        username = f"ct-{role}-{uuid.uuid4().hex[:8]}"
+        first, last = PEOPLE.get(role) or secrets.choice(list(PEOPLE.values()))
+        username = f"{first}.{last}.{uuid.uuid4().hex[:6]}".lower()
         password = f"{secrets.token_urlsafe(18)}Aa1!"
         created = api.post(
             api_url + "users/admin_create/",
             json={
                 "username": username,
                 "email": f"{username}@example.org",
+                "first_name": first,
+                "last_name": last,
                 "password": password,
                 "password_confirm": password,
             },

@@ -4,7 +4,7 @@ set -e
 MOUNT_POINT=/mnt/cupcake-data
 MEDIA_PATH=/opt/cupcake/backend/media
 SMB_CREDS=/etc/cupcake-smb-credentials
-DROP_IN=/etc/systemd/system/cupcake-backend.service.d/storage.conf
+MEDIA_UNITS=(cupcake-backend cupcake-rqworker cupcake-transcribe-worker)
 
 usage() {
     echo "Usage:" >&2
@@ -28,7 +28,20 @@ teardown_existing() {
         umount "$MOUNT_POINT" || umount -l "$MOUNT_POINT"
     fi
     sed -i "\| $MOUNT_POINT |d" /etc/fstab 2>/dev/null || true
-    rm -f "$DROP_IN" "$SMB_CREDS"
+    for unit in "${MEDIA_UNITS[@]}"; do
+        rm -f "/etc/systemd/system/${unit}.service.d/storage.conf"
+    done
+    rm -f "$SMB_CREDS"
+}
+
+verify_media_copy() {
+    local differences
+    differences=$(diff -rq "$MEDIA_PATH" "${MOUNT_POINT}/media" 2>&1 | grep -v "^Only in ${MOUNT_POINT}/media" || true)
+    if [ -n "$differences" ]; then
+        echo "Media was not copied completely; it stays at ${MEDIA_PATH}:" >&2
+        echo "$differences" | head -20 >&2
+        return 1
+    fi
 }
 
 trial_mount() {
@@ -137,6 +150,8 @@ if [ -d "$MEDIA_PATH" ] && [ ! -L "$MEDIA_PATH" ]; then
         else
             cp -a "${MEDIA_PATH}/." "${MOUNT_POINT}/media/"
         fi
+        sync -f "${MOUNT_POINT}/media"
+        verify_media_copy
     fi
     rm -rf "$MEDIA_PATH"
 elif [ -L "$MEDIA_PATH" ]; then
@@ -146,11 +161,10 @@ fi
 ln -sfn "${MOUNT_POINT}/media" "$MEDIA_PATH"
 chown -h cupcake-svc:cupcake-svc "$MEDIA_PATH"
 
-mkdir -p "$(dirname "$DROP_IN")"
-cat > "$DROP_IN" << DROPIN
-[Unit]
-RequiresMountsFor=${MOUNT_POINT}
-DROPIN
+for unit in "${MEDIA_UNITS[@]}"; do
+    mkdir -p "/etc/systemd/system/${unit}.service.d"
+    printf '[Unit]\nRequiresMountsFor=%s\n' "$MOUNT_POINT" > "/etc/systemd/system/${unit}.service.d/storage.conf"
+done
 
 systemctl daemon-reload
 if systemctl is-active cupcake-backend >/dev/null 2>&1; then

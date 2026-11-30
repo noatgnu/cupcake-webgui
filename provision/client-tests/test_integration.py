@@ -11,7 +11,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from support import created, lab, refused, results, unique, ws_url  # noqa: F401
+from support import created, lab, refused, results, share_a_lab_group, unique, ws_url  # noqa: F401
 from websockets.sync.client import connect
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
@@ -196,6 +196,8 @@ def test_step_reagents_are_booked_for_the_session_including_alternatives(api_url
 
 def test_messages_stay_inside_their_thread(api_url, lab, cleanup):
     owner, editor, outsider = lab["owner"], lab["editor"], lab["outsider"]
+    group = share_a_lab_group(owner, editor, api_url)
+    cleanup(f"lab-groups/{group['id']}/", owner)
     thread = created(
         owner.post(
             api_url + "threads/",

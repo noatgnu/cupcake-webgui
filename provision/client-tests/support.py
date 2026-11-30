@@ -83,3 +83,15 @@ def lab(api, api_url, make_user, cleanup):
 
 def ws_url(cupcake_url, path, token):
     return cupcake_url.replace("http", "ws", 1) + f"ws/{path}?token={token}"
+
+
+def share_a_lab_group(owner, colleague, api_url, name="Shared lab"):
+    """A lab group the owner creates and the colleague joins by accepting its invitation."""
+    group = created(owner.post(api_url + "lab-groups/", json={"name": unique(name)}, timeout=30), "lab group")
+    owner.post(api_url + f"lab-groups/{group['id']}/invite_user/", json={"invited_email": colleague.user["email"]},
+               timeout=30)
+    invitation = next(item for item in results(owner.get(api_url + "lab-group-invitations/",
+                                                         params={"lab_group": group["id"], "limit": 10}, timeout=30))
+                      if item.get("lab_group") == group["id"])
+    colleague.post(api_url + f"lab-group-invitations/{invitation['id']}/accept_invitation/", timeout=30)
+    return group

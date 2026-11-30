@@ -12,7 +12,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 from steps_support import admin_cupcake, browser, confirm_with, fill, member_cupcake, modal, owner_cupcake, retype  # noqa: F401
-from support import created, lab, results, unique  # noqa: F401
+from support import created, lab, results, share_a_lab_group, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
 
@@ -140,18 +140,6 @@ def test_making_a_device_token(owner_cupcake, lab, api_url):
                 owner.delete(api_url + f"device-tokens/{token['id']}/", timeout=60)
 
 
-def share_a_lab_group(owner, colleague, api_url):
-    """A lab group the owner creates and the colleague joins by accepting its invitation."""
-    group = created(owner.post(api_url + "lab-groups/", json={"name": unique("Shared lab")}, timeout=30), "lab group")
-    owner.post(api_url + f"lab-groups/{group['id']}/invite_user/", json={"invited_email": colleague.user["email"]},
-               timeout=30)
-    invitation = next(item for item in results(owner.get(api_url + "lab-group-invitations/",
-                                                         params={"lab_group": group["id"], "limit": 10}, timeout=30))
-                      if item.get("lab_group") == group["id"])
-    colleague.post(api_url + f"lab-group-invitations/{invitation['id']}/accept_invitation/", timeout=30)
-    return group
-
-
 def unread_in(user, api_url, thread_id):
     """How many messages of the thread the user has not read."""
     return user.get(api_url + f"threads/{thread_id}/", timeout=30).json()["unread_count"]
@@ -159,13 +147,13 @@ def unread_in(user, api_url, thread_id):
 
 def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_url):
     owner, colleague, colleague_tab = lab["owner"], lab["editor"], member_cupcake
-    title = unique("Sample shipment")
+    title = unique("HEp-3 dormancy job")
     group = share_a_lab_group(owner, colleague, api_url)
-    thread = created(owner.post(api_url + "threads/", json={"title": title, "description": "Dry ice delivery",
+    thread = created(owner.post(api_url + "threads/", json={"title": title, "description": "Instrument job for the Orbitrap Exploris 480",
                                                             "participant_usernames": [colleague.user["username"]]},
                                 timeout=30), "thread")
     try:
-        created(owner.post(api_url + "messages/", json={"thread": thread["id"], "content": "Samples arrive Tuesday"},
+        created(owner.post(api_url + "messages/", json={"thread": thread["id"], "content": "I submitted the job; the metadata table is ready for review"},
                            timeout=30), "message")
         assert unread_in(colleague, api_url, thread["id"]) == 1, "the new message is not unread"
         colleague_tab.open("home/messages", "app-messages-view", title)
@@ -174,7 +162,7 @@ def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_ur
         unread_before = int(badge.inner_text())
         colleague_tab.step("message-00-unread", "The messages button counts the messages you have not read yet")
         colleague_tab.page.get_by_text(title).filter(visible=True).first.click()
-        expect(colleague_tab.page.get_by_text("Samples arrive Tuesday").first).to_be_visible()
+        expect(colleague_tab.page.get_by_text("I submitted the job; the metadata table is ready for review").first).to_be_visible()
         if unread_before > 1:
             expect(badge).to_have_text(str(unread_before - 1))
         else:
@@ -182,13 +170,13 @@ def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_ur
         assert unread_in(colleague, api_url, thread["id"]) == 0, "opening the thread did not mark it read"
         colleague_tab.step("message-01-thread", "A message thread you take part in; opening it marks it read")
         box = colleague_tab.page.locator("textarea[placeholder='Type a message...'], input[placeholder='Type a message...']")
-        box.first.fill("I will be in from 8")
+        box.first.fill("Thanks, I will check the SDRF and queue the run")
         colleague_tab.step("message-02-reply", "Writing a reply; Ctrl+Enter sends it")
         box.first.press("Control+Enter")
-        expect(colleague_tab.page.get_by_text("I will be in from 8").first).to_be_visible()
+        expect(colleague_tab.page.get_by_text("Thanks, I will check the SDRF and queue the run").first).to_be_visible()
         colleague_tab.step("message-03-sent", "The reply in the thread, for everyone in it")
         sent = [item for item in results(owner.get(api_url + "messages/", params={"thread": thread["id"], "limit": 10},
-                                                   timeout=30)) if item.get("content") == "I will be in from 8"]
+                                                   timeout=30)) if item.get("content") == "Thanks, I will check the SDRF and queue the run"]
         assert sent, "the reply was not sent"
     finally:
         owner.delete(api_url + f"threads/{thread['id']}/", timeout=60)
@@ -218,20 +206,20 @@ def test_reading_notifications(owner_cupcake, lab, api_url):
 
 def test_blocking_and_unblocking_someone(owner_cupcake, member_cupcake, lab, api_url):
     owner, colleague, colleague_tab = lab["owner"], lab["editor"], member_cupcake
-    title = unique("Weekend shifts")
+    title = unique("Access to the HEp-3 table")
     group = share_a_lab_group(owner, colleague, api_url)
     try:
         thread = created(owner.post(api_url + "threads/", json={"title": title,
                                                                 "participant_usernames": [colleague.user["username"]]},
                                     timeout=30), "thread")
-        created(owner.post(api_url + "messages/", json={"thread": thread["id"], "content": "Can you cover Saturday?"},
+        created(owner.post(api_url + "messages/", json={"thread": thread["id"], "content": "Could you give me edit access to the HEp-3 dormancy table?"},
                            timeout=30), "message")
 
-        colleague_tab.open(f"home/messages/{thread['id']}", "app-messages-view", "Can you cover Saturday?")
+        colleague_tab.open(f"home/messages/{thread['id']}", "app-messages-view", "Could you give me edit access to the HEp-3 dormancy table?")
         block = colleague_tab.page.locator(f"button[title='Block {owner.user['username']}']").first
         confirm_with(colleague_tab, block, "block-01-confirm",
                      "Blocking someone from their message asks first, and says what it does")
-        expect(colleague_tab.page.get_by_text("Can you cover Saturday?")).to_have_count(0)
+        expect(colleague_tab.page.get_by_text("Could you give me edit access to the HEp-3 dormancy table?")).to_have_count(0)
         colleague_tab.step("block-02-hidden", "Their messages are hidden from you")
         refused = owner.post(api_url + "notifications/", json={"title": "Ping", "message": "Hello",
                                                                "notification_type": "user",

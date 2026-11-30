@@ -97,8 +97,8 @@ def test_inviting_a_colleague_who_accepts(owner_vanilla, lab, api, browser, vani
 def test_changing_your_profile(owner_vanilla, lab, api_url):
     tab, owner = owner_vanilla, lab["owner"]
     tab.open("users/profile", "ccc-user-profile, app-user-profile")
-    retype(tab.page.locator("#firstName"), "Rosalind")
-    retype(tab.page.locator("#lastName"), "Franklin")
+    retype(tab.page.locator("#firstName"), "Jonathan")
+    retype(tab.page.locator("#lastName"), "Doe")
     password = tab.page.locator("input[placeholder='Enter your current password to confirm changes']")
     if password.count():
         password.first.fill(owner.password)
@@ -108,7 +108,7 @@ def test_changing_your_profile(owner_vanilla, lab, api_url):
     expect(tab.page.get_by_text("Current password is required")).to_have_count(0)
     tab.step("vanilla-profile-02-saved", "The change saved")
     me = owner.get(api_url + "auth/profile/", timeout=30).json()
-    assert me["user"]["first_name"] == "Rosalind" and me["user"]["last_name"] == "Franklin", me
+    assert me["user"]["first_name"] == "Jonathan" and me["user"]["last_name"] == "Doe", me
 
 
 def test_creating_rotating_and_deleting_a_device_token(owner_vanilla):
@@ -139,7 +139,7 @@ def test_creating_rotating_and_deleting_a_device_token(owner_vanilla):
 
 def test_staff_creating_a_user_account(admin_vanilla, api, api_url):
     tab = admin_vanilla
-    username = f"ct-vanillamade-{secrets.token_hex(4)}"
+    username = f"john.doe.{secrets.token_hex(3)}"
     password = f"{secrets.token_urlsafe(12)}Aa1!"
     try:
         tab.open("admin/users", "ccc-user-management, app-user-management")
@@ -147,8 +147,8 @@ def test_staff_creating_a_user_account(admin_vanilla, api, api_url):
         expect(tab.page.locator("#createUsername")).to_have_class(re.compile(r"\bng-untouched\b"))
         fill(tab.page.locator("#createUsername"), username)
         fill(tab.page.locator("#createEmail"), f"{username}@example.org")
-        fill(tab.page.locator("#createFirstName"), "Marie")
-        fill(tab.page.locator("#createLastName"), "Curie")
+        fill(tab.page.locator("#createFirstName"), "John")
+        fill(tab.page.locator("#createLastName"), "Doe")
         fill(tab.page.locator("#createPassword"), password)
         fill(tab.page.locator("#createPasswordConfirm"), password)
         tab.step("vanilla-user-01-new", "Creating an account: name, email address, password and roles")

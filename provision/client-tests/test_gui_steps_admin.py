@@ -45,7 +45,7 @@ def test_setting_up_a_service_tier(admin_cupcake, api, api_url):
 
 def test_creating_and_editing_a_user(admin_cupcake, api, api_url):
     tab = admin_cupcake
-    username = f"ct-staffmade-{secrets.token_hex(4)}"
+    username = f"jane.doe.{secrets.token_hex(3)}"
     password = f"{secrets.token_urlsafe(12)}Aa1!"
     try:
         tab.open("home/users", "app-user-list")
@@ -53,8 +53,8 @@ def test_creating_and_editing_a_user(admin_cupcake, api, api_url):
         dialog = modal(tab)
         fill(dialog.locator("#username"), username)
         fill(dialog.locator("#email"), f"{username}@example.org")
-        fill(dialog.locator("#firstName"), "Rosalind")
-        fill(dialog.locator("#lastName"), "Franklin")
+        fill(dialog.locator("#firstName"), "Jane")
+        fill(dialog.locator("#lastName"), "Doe")
         fill(dialog.locator("#password"), password)
         fill(dialog.locator("#passwordConfirm"), password)
         tab.step("user-01-new", "Creating an account: its name, email address, password and roles")

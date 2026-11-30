@@ -17,7 +17,7 @@ import re
 import pytest
 from browser_support import TIMEOUT_MS, Screen, launch_options
 from playwright.sync_api import expect, sync_playwright
-from support import created, lab, unique  # noqa: F401
+from support import created, lab, share_a_lab_group, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
 
@@ -65,7 +65,7 @@ def sample(lab, api, api_url, cleanup):
         timeout=120,
     )
     assert imported.status_code in (200, 201), f"importing the SDRF failed: {imported.status_code} {imported.text[:300]}"
-    group = created(owner.post(api_url + "lab-groups/", json={"name": unique("proteomics lab")}, timeout=30), "lab group")
+    group = share_a_lab_group(owner, editor, api_url, "proteomics lab")
     cleanup(f"lab-groups/{group['id']}/", owner)
     project = created(owner.post(api_url + "projects/", json={"project_name": unique("liver atlas")}, timeout=30), "project")
     cleanup(f"projects/{project['id']}/", owner)

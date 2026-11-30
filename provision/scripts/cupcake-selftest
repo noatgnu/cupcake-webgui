@@ -145,6 +145,7 @@ case "$STAGE" in
             echo after-reboot > "$STAGE_FILE"
             write_report incomplete >/dev/null
             echo "Self-test rebooting to check that storage survives a restart"
+            sync
             systemctl --no-block reboot
             exit 0
         fi
