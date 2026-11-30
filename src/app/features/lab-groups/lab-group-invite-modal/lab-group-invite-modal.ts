@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, Input, OnInit, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 
 import { FormsModule } from '@angular/forms';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
@@ -34,6 +34,7 @@ export class LabGroupInviteModal implements OnInit {
   loading = signal(false);
   saving = signal(false);
   isStaff = false;
+  private search?: Subscription;
 
   ngOnInit(): void {
     const user = this.authService.currentUser();
@@ -41,9 +42,13 @@ export class LabGroupInviteModal implements OnInit {
     this.searchUsers();
   }
 
+  /**
+   * Search users for the current query, cancelling a search still in progress so an older reply cannot replace it.
+   */
   searchUsers(): void {
     this.loading.set(true);
-    this.userManagementService.getUsers({
+    this.search?.unsubscribe();
+    this.search = this.userManagementService.getUsers({
       search: this.searchQuery,
       isActive: true,
       limit: 10,

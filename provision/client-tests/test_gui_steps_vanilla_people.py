@@ -26,7 +26,7 @@ def delete_groups_named(api, api_url, name):
 
 def create_group(tab, name, description):
     tab.open("lab-groups", "ccc-lab-groups, app-lab-groups")
-    tab.page.get_by_role("button", name=re.compile("Create")).first.click()
+    tab.page.get_by_role("button", name=re.compile("New Lab Group")).first.click()
     fill(tab.page.locator("#groupName"), name)
     tab.page.locator("#groupDescription").fill(description)
     return tab.page.locator("form").get_by_role("button", name=re.compile("Create Group"))

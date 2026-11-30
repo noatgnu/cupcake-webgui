@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { CUPCAKE_CORE_CONFIG, ToastService, UserManagementService } from '@noatgnu/cupcake-core';
 import { InstrumentPermissionService } from '@noatgnu/cupcake-macaron';
@@ -58,5 +58,17 @@ describe('InstrumentPermissionModal', () => {
 
   it('loading signal is false after init completes', () => {
     expect(component.loading()).toBeFalse();
+  });
+
+  it('should keep the newest search results when an older load replies later', () => {
+    const unfiltered = new Subject<any>();
+    const filtered = new Subject<any>();
+    mockUserService.getUsers.and.returnValues(unfiltered, filtered);
+    component.loadUsersWithPermissions();
+    component.searchTerm.set('jane');
+    component.loadUsersWithPermissions();
+    filtered.next({ count: 1, results: [{ id: 2, username: 'jane.doe' }] });
+    unfiltered.next({ count: 2, results: [{ id: 1, username: 'john.doe' }, { id: 2, username: 'jane.doe' }] });
+    expect(component.users().map(row => row.user.username)).toEqual(['jane.doe']);
   });
 });

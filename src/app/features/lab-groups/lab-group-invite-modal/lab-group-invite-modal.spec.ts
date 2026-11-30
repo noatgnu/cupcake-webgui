@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { CUPCAKE_CORE_CONFIG, ToastService, AuthService, LabGroupService, UserManagementService } from '@noatgnu/cupcake-core';
 import { LabGroupInviteModal } from './lab-group-invite-modal';
@@ -93,5 +93,17 @@ describe('LabGroupInviteModal', () => {
 
     expect(mockLabGroupService.inviteUserToLabGroup).toHaveBeenCalledWith(3, { labGroup: 3, invitedEmail: 'grace@example.org' });
     expect(mockLabGroupService.addMemberToLabGroup).not.toHaveBeenCalled();
+  });
+
+  it('should keep the newest search results when an older search replies later', () => {
+    const unfiltered = new Subject<any>();
+    const filtered = new Subject<any>();
+    mockUserManagementService.getUsers.and.returnValues(unfiltered, filtered);
+    component.searchUsers();
+    component.searchQuery = 'jane';
+    component.searchUsers();
+    filtered.next({ count: 1, results: [{ id: 2, username: 'jane.doe' }] });
+    unfiltered.next({ count: 2, results: [{ id: 1, username: 'john.doe' }, { id: 2, username: 'jane.doe' }] });
+    expect(component.users().map(user => user.username)).toEqual(['jane.doe']);
   });
 });
