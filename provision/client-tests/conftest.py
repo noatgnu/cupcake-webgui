@@ -197,7 +197,7 @@ def screenshots(host):
     Save a screenshot for the documentation when CUPCAKE_SCREENSHOTS_DIR is set; otherwise do nothing.
 
     Each screenshot is written to <dir>/<lineup>/<name>.png and listed in <dir>/manifest.json, which keeps the
-    screenshots of earlier runs that were not taken again.
+    screenshots of earlier runs that were not taken again. Tailnet names and Tailscale addresses are hidden in both.
     """
     directory = os.environ.get("CUPCAKE_SCREENSHOTS_DIR")
     taken = []
@@ -207,7 +207,11 @@ def screenshots(host):
             return
         path = Path(directory) / lineup / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        (target or page).screenshot(path=str(path), animations="disabled")
+        page.evaluate(browser_support.TAILNET_HIDDEN)
+        try:
+            (target or page).screenshot(path=str(path), animations="disabled")
+        finally:
+            page.evaluate(browser_support.TAILNET_RESTORED)
         taken.append({"name": name, "lineup": lineup, "file": f"{lineup}/{name}.png", "caption": caption})
 
     yield take
@@ -217,7 +221,7 @@ def screenshots(host):
         retaken = {shot["file"] for shot in taken}
         kept = [shot for shot in earlier if shot["file"] not in retaken and Path(directory, shot["file"]).exists()]
         manifest = {
-            "host": host,
+            "host": browser_support.hide_tailnet(host),
             "label": os.environ.get("CUPCAKE_SCREENSHOTS_LABEL"),
             "taken": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "screenshots": sorted(kept + taken, key=lambda shot: (shot["lineup"], shot["name"])),

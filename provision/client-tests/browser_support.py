@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
@@ -65,6 +66,51 @@ def settle(page, busy_ok=False):
     if not busy_ok:
         expect(page.locator(LOADING_INDICATORS).filter(visible=True)).to_have_count(0)
     page.evaluate(PAINTED_SCRIPT)
+
+
+TAILNET_NAME = re.compile(r"[a-z0-9-]+\.ts\.net\b", re.IGNORECASE)
+TAILSCALE_IPV4 = re.compile(r"\b100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}\b")
+TAILSCALE_IPV6 = re.compile(r"\bfd7a:115c:a1e0(?::[0-9a-f]{0,4})+", re.IGNORECASE)
+
+TAILNET_HIDDEN = """(function () {
+    var patterns = [
+        [/[a-z0-9-]+\\.ts\\.net\\b/gi, "your-tailnet.ts.net"],
+        [/\\b100\\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.[0-9]{1,3}\\.[0-9]{1,3}\\b/g, "100.x.y.z"],
+        [/\\bfd7a:115c:a1e0(?::[0-9a-f]{0,4})+/gi, "fd7a:115c:a1e0::"]
+    ];
+    function hide(text) {
+        return patterns.reduce(function (result, pattern) { return result.replace(pattern[0], pattern[1]); }, text);
+    }
+    var hiddenNodes = [];
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        var hidden = hide(walker.currentNode.data);
+        if (hidden !== walker.currentNode.data) {
+            hiddenNodes.push([walker.currentNode, "data", walker.currentNode.data]);
+            walker.currentNode.data = hidden;
+        }
+    }
+    document.querySelectorAll("input, textarea").forEach(function (field) {
+        var hidden = hide(field.value);
+        if (hidden !== field.value) {
+            hiddenNodes.push([field, "value", field.value]);
+            field.value = hidden;
+        }
+    });
+    window.__tailnetHidden = hiddenNodes;
+})()"""
+
+TAILNET_RESTORED = """(function () {
+    (window.__tailnetHidden || []).forEach(function (entry) { entry[0][entry[1]] = entry[2]; });
+    window.__tailnetHidden = [];
+})()"""
+
+
+def hide_tailnet(text):
+    """The text with tailnet names and Tailscale addresses replaced, as they are hidden in screenshots."""
+    text = TAILNET_NAME.sub("your-tailnet.ts.net", text)
+    text = TAILSCALE_IPV4.sub("100.x.y.z", text)
+    return TAILSCALE_IPV6.sub("fd7a:115c:a1e0::", text)
 
 
 SECRETS_BLANKED = """document.querySelectorAll("[data-secret], ngb-modal-window .alert code").forEach(function (element) {

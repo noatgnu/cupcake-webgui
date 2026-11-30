@@ -86,7 +86,9 @@ def test_setting_up_an_instrument(admin_cupcake, lab, instrument_name, api, api_
     username = owner.user["username"]
     tab.page.locator("button[title='Manage Permissions']").first.click()
     dialog = modal(tab)
-    dialog.locator("input[placeholder*='Search users']").fill(username)
+    search = dialog.locator("input[placeholder*='Search users']")
+    expect(search).to_have_class(re.compile(r"\bng-pristine\b"))
+    search.fill(username)
     row = dialog.locator("tr", has_text=username)
     expect(row).to_be_visible()
     row.locator("input[type=checkbox]").nth(0).check()

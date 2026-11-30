@@ -1627,6 +1627,14 @@ jobs:
           su - postgres -c "psql cupcake_vanilla_db < /opt/cupcake/cupcake-seed.sql"
           rm -f /opt/cupcake/cupcake-seed.sql
 
+          echo "=== CUPCAKE: writing the SDRF schema files the seed database refers to ==="
+          cd /opt/cupcake/backend
+          set -a; source /opt/cupcake/.env; set +a
+          /opt/cupcake/venv/bin/python manage.py sync_schemas
+          chown -R cupcake-svc:cupcake-svc /opt/cupcake/backend/media
+          test -s /opt/cupcake/backend/media/schemas/ms-proteomics.pkl \
+              || { echo "FATAL: the schema files were not written to media"; exit 1; }
+
           echo "=== CUPCAKE: verifying admin user ==="
           ADMIN_COUNT=$(su - postgres -c "psql -t -c \"SELECT COUNT(*) FROM auth_user WHERE username='admin' AND is_superuser=true;\" cupcake_vanilla_db" 2>/dev/null | tr -d ' \n' || echo "")
           if [ "${ADMIN_COUNT}" != "1" ]; then
