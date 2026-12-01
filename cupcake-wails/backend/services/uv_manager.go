@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/noatgnu/cupcake-webgui/cupcake-wails/backend/models"
 )
@@ -291,15 +292,37 @@ func venvPythonPath(venvDir string) string {
 	return filepath.Join(venvDir, "bin", "python")
 }
 
+var checksumAttempts = 3
+var checksumRetryPause = time.Second
+
+// fetchChecksum downloads a checksum file, trying again after a pause when the request fails or is not answered with
+// 200 OK.
+func fetchChecksum(checksumURL string) (*http.Response, error) {
+	var lastErr error
+	for attempt := 1; attempt <= checksumAttempts; attempt++ {
+		resp, err := http.Get(checksumURL)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			return resp, nil
+		}
+		if err != nil {
+			lastErr = fmt.Errorf("failed to download checksum: %w", err)
+		} else {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("checksum download returned status %d", resp.StatusCode)
+		}
+		if attempt < checksumAttempts {
+			time.Sleep(checksumRetryPause * time.Duration(attempt))
+		}
+	}
+	return nil, lastErr
+}
+
 func verifySHA256(filePath, checksumURL string) error {
-	resp, err := http.Get(checksumURL)
+	resp, err := fetchChecksum(checksumURL)
 	if err != nil {
-		return fmt.Errorf("failed to download checksum: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("checksum download returned status %d", resp.StatusCode)
-	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
