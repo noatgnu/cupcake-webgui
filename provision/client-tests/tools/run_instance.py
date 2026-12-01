@@ -7,8 +7,8 @@ Run the client tests against an instance on a cupcake-master, signed in as the i
 With --reset-admin the instance's admin password is reset first; the new password is read once from the instance's
 page, so the run needs it unless the password is still waiting to be shown there. The cluster's certificate authority
 is saved in <folder>, the screenshots go to <folder>/cupcake-shots, and <instance>.local and <instance>-vanilla.local
-are resolved to the node. Without tests, test_gui.py and test_gui_steps.py are run. Writes test data, which the tests
-delete afterwards; the appliance-only screens are skipped.
+are resolved to the node. Without tests, test_gui.py and test_gui_steps.py are run. Other options, such as -s or -k,
+are passed to pytest. Writes test data, which the tests delete afterwards; the appliance-only screens are skipped.
 """
 
 import argparse
@@ -44,7 +44,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--reset-admin", action="store_true")
     parser.add_argument("--label", default="")
-    args = parser.parse_args()
+    args, pytest_options = parser.parse_known_args()
     args.work.mkdir(parents=True, exist_ok=True)
     session, headers = signed_in(args.base, args.credentials)
     if args.reset_admin:
@@ -75,7 +75,8 @@ def main():
         env["PATH"] = os.pathsep.join(part for part in env["PATH"].split(os.pathsep) if not part.startswith(venv))
     os.chdir(CLIENT_TESTS)
     print(time.strftime("%H:%M"), "running", " ".join(args.tests), flush=True)
-    os.execvpe("poetry", ["poetry", "run", "pytest", "-q", "-p", "no:cacheprovider", "-rfEs", *args.tests], env)
+    os.execvpe("poetry", ["poetry", "run", "pytest", "-q", "-p", "no:cacheprovider", "-rfEs", *pytest_options, *args.tests],
+               env)
 
 
 if __name__ == "__main__":
