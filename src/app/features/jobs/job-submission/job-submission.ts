@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, signal, computed, inject, OnInit } 
 
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
+import { MetadataTableService } from '@noatgnu/cupcake-vanilla';
 import {
   InstrumentJobService,
   JobType,
@@ -21,6 +22,9 @@ import { StepFourTemplateComponent } from './steps/step-four-template/step-four-
 import { StepFiveReviewSubmitComponent } from './steps/step-five-review-submit/step-five-review-submit';
 import { StepSixStaffReviewComponent } from './steps/step-six-staff-review/step-six-staff-review';
 import { MetadataTableEditor } from '../../../features/metadata/metadata-table-editor/metadata-table-editor';
+import { SampleRemovalModal, sampleNames } from './sample-removal-modal/sample-removal-modal';
+
+const STEPS_COLLAPSED_KEY = 'cupcake.jobSubmission.stepsCollapsed';
 
 @Component({
   selector: 'app-job-submission',
@@ -44,10 +48,13 @@ export class JobSubmission implements OnInit {
   private instrumentJobService = inject(InstrumentJobService);
   private projectService = inject(ProjectService);
   private toastService = inject(ToastService);
+  private metadataTableService = inject(MetadataTableService);
+  private modalService = inject(NgbModal);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
   state = inject(JobSubmissionStateService);
+  stepsCollapsed = signal(localStorage.getItem(STEPS_COLLAPSED_KEY) === 'true');
 
   currentStep = signal(1);
   totalSteps = 6;
@@ -306,6 +313,10 @@ export class JobSubmission implements OnInit {
         break;
       case 3:
         updateData.sampleNumber = this.state.sampleNumber();
+        if (this.state.metadataTableCreated() && this.state.metadataTableId()) {
+          this.resizeTableThenSave(jobIdValue, updateData, step);
+          return;
+        }
         break;
       case 4:
         updateData.metadataTableTemplate = this.state.selectedTemplateId() || undefined;
@@ -315,6 +326,58 @@ export class JobSubmission implements OnInit {
     }
 
     this.updateJob(jobIdValue, updateData, step);
+  }
+
+  /**
+   * Hide or show the step list, remembering the choice for the next visit.
+   */
+  toggleSteps(): void {
+    this.stepsCollapsed.set(!this.stepsCollapsed());
+    localStorage.setItem(STEPS_COLLAPSED_KEY, String(this.stepsCollapsed()));
+  }
+
+  /**
+   * Give the draft's metadata table the new sample number before saving it: rows are added for more samples, and for
+   * fewer the user chooses which samples to remove. Cancelling keeps the table's sample number.
+   */
+  resizeTableThenSave(jobId: number, updateData: any, step: number): void {
+    const tableId = this.state.metadataTableId()!;
+    const target = this.state.sampleNumber();
+    this.metadataTableService.getMetadataTable(tableId).subscribe({
+      next: (table) => {
+        if (target > table.sampleCount) {
+          this.metadataTableService.updateSampleCount(tableId, target, true).subscribe({
+            next: () => this.updateJob(jobId, updateData, step),
+            error: () => this.resizeFailed()
+          });
+          return;
+        }
+        if (target === table.sampleCount) {
+          this.updateJob(jobId, updateData, step);
+          return;
+        }
+        const modalRef = this.modalService.open(SampleRemovalModal, { backdrop: 'static', scrollable: true });
+        modalRef.componentInstance.samples.set(sampleNames(table));
+        modalRef.componentInstance.removeCount.set(table.sampleCount - target);
+        modalRef.result.then(
+          (indices: number[]) => this.metadataTableService.removeSamples(tableId, indices).subscribe({
+            next: () => this.updateJob(jobId, updateData, step),
+            error: () => this.resizeFailed()
+          }),
+          () => {
+            this.state.sampleNumber.set(table.sampleCount);
+            this.state.submitting.set(false);
+            this.toastService.info(`Sample number kept at ${table.sampleCount}`);
+          }
+        );
+      },
+      error: () => this.resizeFailed()
+    });
+  }
+
+  private resizeFailed(): void {
+    this.toastService.error('Failed to change the metadata table\'s samples');
+    this.state.submitting.set(false);
   }
 
   updateJob(jobId: number, updateData: any, step: number): void {

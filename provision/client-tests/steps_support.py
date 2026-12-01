@@ -62,9 +62,10 @@ def fill(field, value):
 
 
 def modal(tab):
-    """The dialog that is open."""
+    """The dialog that is open, once the requests it made on opening have finished."""
     dialog = tab.page.locator("ngb-modal-window").last
     expect(dialog).to_be_visible()
+    tab.page.wait_for_load_state("networkidle")
     return dialog
 
 

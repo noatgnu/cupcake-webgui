@@ -13,6 +13,35 @@
   height: 100%;
 }
 
+.job-panel-left.collapsed {
+  flex: 0 0 3.5rem;
+
+  .panel-title,
+  .step-label,
+  small {
+    display: none;
+  }
+
+  .card-header {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .collapse-steps {
+    margin-left: 0 !important;
+  }
+
+  .list-group-item {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .badge {
+    margin-right: 0 !important;
+  }
+}
+
 .job-panel-right {
   flex: 1;
   min-width: 0;

@@ -153,8 +153,10 @@ class Screen:
         """Save the screen for the manual once it has loaded and its notifications are closed."""
         notifications = self.page.locator(".toast-container ngb-toast")
         for close in notifications.locator(".btn-close").all():
-            if close.is_visible():
-                close.click()
+            try:
+                close.click(timeout=2000)
+            except PlaywrightError:
+                pass
         expect(notifications).to_have_count(0)
         settle(self.page, busy_ok)
         self.page.evaluate(SECRETS_BLANKED)

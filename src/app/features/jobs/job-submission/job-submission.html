@@ -21,13 +21,19 @@
       </div>
     } @else {
       <div class="job-layout d-flex gap-3 h-100">
-        <div class="job-panel-left">
+        <div class="job-panel-left" [class.collapsed]="stepsCollapsed()">
           <div class="card h-100 d-flex flex-column">
-            <div class="card-header">
-              <h6 class="mb-0">
+            <div class="card-header d-flex align-items-center">
+              <h6 class="mb-0 panel-title">
                 <i class="bi bi-list-check me-2"></i>
                 Submission Steps
               </h6>
+              <button type="button" class="btn btn-sm btn-link ms-auto p-0 collapse-steps"
+                      [title]="stepsCollapsed() ? 'Show the steps' : 'Hide the steps to give the table more room'"
+                      [attr.aria-label]="stepsCollapsed() ? 'Show the steps' : 'Hide the steps'"
+                      (click)="toggleSteps()">
+                <i class="bi" [class.bi-chevron-bar-right]="stepsCollapsed()" [class.bi-chevron-bar-left]="!stepsCollapsed()"></i>
+              </button>
             </div>
             <div class="card-body p-0" style="overflow-y: auto;">
               <div class="list-group list-group-flush">
@@ -41,7 +47,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-primary me-2">1</span>
-                        Job & Project
+                        <span class="step-label">Job & Project</span>
                       </div>
                       <small class="text-muted">Basic information</small>
                     </div>
@@ -61,7 +67,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-primary me-2">2</span>
-                        Lab Group & Staff
+                        <span class="step-label">Lab Group & Staff</span>
                       </div>
                       <small class="text-muted">Select team</small>
                     </div>
@@ -81,7 +87,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-primary me-2">3</span>
-                        Samples
+                        <span class="step-label">Samples</span>
                       </div>
                       <small class="text-muted">Sample count</small>
                     </div>
@@ -101,7 +107,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-primary me-2">4</span>
-                        Template
+                        <span class="step-label">Template</span>
                       </div>
                       <small class="text-muted">Metadata template</small>
                     </div>
@@ -121,7 +127,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-primary me-2">5</span>
-                        Review & Submit
+                        <span class="step-label">Review & Submit</span>
                       </div>
                       <small class="text-muted">Review and submit job</small>
                     </div>
@@ -141,7 +147,7 @@
                     <div class="flex-grow-1">
                       <div class="fw-semibold mb-1">
                         <span class="badge bg-warning text-dark me-2">6</span>
-                        Staff Review
+                        <span class="step-label">Staff Review</span>
                       </div>
                       <small class="text-muted">Staff-only metadata editing</small>
                     </div>

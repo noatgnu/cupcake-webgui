@@ -11,6 +11,8 @@ Configuration, through environment variables:
   CUPCAKE_PASSWORD      password of that user; tests that need a login are skipped without it
   CUPCAKE_ALLOW_WRITES  set to 1 to run tests that create and then delete test data
   CUPCAKE_SDRF_FILE     a large SDRF file for the performance tests (skipped without it)
+  CUPCAKE_PLUGIN_PACKAGE  the device temperature plugin's .tar.gz, for the plugin install steps on an appliance
+                        (skipped without it)
   CUPCAKE_TIMINGS_FILE  also write the timings to this JSON file
   CUPCAKE_SCREENSHOTS_DIR    save screenshots of the browser tests here for the documentation, with a
                              manifest.json: gui-cupcake/ and gui-vanilla/ for the screens of both apps,

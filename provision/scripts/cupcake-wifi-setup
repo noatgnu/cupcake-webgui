@@ -75,6 +75,7 @@ if [ -f "$WIFI_CONFIG" ]; then
             ssid "$SSID" \
             "${WIFI_ARGS[@]}" \
             connection.autoconnect yes \
+            connection.autoconnect-retries 0 \
             ipv4.method auto \
             ipv6.method auto \
             || echo "Wi-Fi connection could not be created; check $WIFI_CONFIG settings"

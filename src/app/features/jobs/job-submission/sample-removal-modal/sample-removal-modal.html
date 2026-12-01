@@ -1,0 +1,29 @@
+<div class="modal-header py-2">
+  <h6 class="modal-title mb-0">Remove samples</h6>
+  <button type="button" class="btn-close" aria-label="Close" (click)="activeModal.dismiss()"></button>
+</div>
+<div class="modal-body py-2">
+  <p class="small mb-2">
+    Choose the {{ removeCount() }} {{ removeCount() === 1 ? 'sample' : 'samples' }} to remove from the metadata table.
+    Their values are removed; the other samples keep theirs.
+  </p>
+  <div class="list-group list-group-flush small samples">
+    @for (sample of samples(); track sample.index) {
+      <label class="list-group-item d-flex align-items-center gap-2 py-1">
+        <input class="form-check-input m-0" type="checkbox" [attr.data-sample]="sample.index"
+               [checked]="selected().has(sample.index)"
+               [disabled]="!selected().has(sample.index) && ready()"
+               (change)="toggle(sample.index, $any($event.target).checked)" />
+        <span class="text-body-secondary">{{ sample.index }}</span>
+        <span>{{ sample.name }}</span>
+      </label>
+    }
+  </div>
+</div>
+<div class="modal-footer py-2">
+  <span class="small text-body-secondary me-auto">{{ selected().size }} of {{ removeCount() }} chosen</span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="activeModal.dismiss()">Cancel</button>
+  <button type="button" class="btn btn-sm btn-danger" [disabled]="!ready()" (click)="remove()">
+    Remove {{ removeCount() }} {{ removeCount() === 1 ? 'sample' : 'samples' }}
+  </button>
+</div>
