@@ -31,6 +31,10 @@ The browser tests need the Playwright browsers:  poetry run playwright install c
 (WebKit also needs its system libraries, once:  sudo <venv>/bin/playwright install-deps webkit)
 
 Run with:  CUPCAKE_HOST=... CUPCAKE_PASSWORD=... poetry run pytest
+
+tools/ holds the scripts around a run: run_instance.py runs the tests against an instance on a cupcake-master,
+set_tag.py and configure_instance.py prepare that instance, sync_shots.py copies a run's screenshots into a manual
+and contact.py makes a contact sheet of them.
 """
 
 import json
