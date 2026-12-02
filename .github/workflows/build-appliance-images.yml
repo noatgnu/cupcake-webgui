@@ -693,6 +693,9 @@ jobs:
             provision/scripts/cupcake-tailscale-https \
             provision/scripts/cupcake-tailscale-https.service \
             provision/scripts/cupcake-tailscale-https.timer \
+            provision/scripts/cupcake-tailscale-join \
+            provision/scripts/cupcake-tailscale-join.service \
+            provision/scripts/cupcake-tailscale-join.timer \
             provision/scripts/test-storage.sh \
             cupcake@localhost:/tmp/
           scp -o StrictHostKeyChecking=no -i cupckey -P 2222 -r \
