@@ -159,10 +159,13 @@ def test_replying_in_a_message_thread(owner_cupcake, member_cupcake, lab, api_ur
                            timeout=30), "message")
         assert unread_in(colleague, api_url, thread["id"]) == 1, "the new message is not unread"
         colleague_tab.open("home/messages", "app-messages-view", title)
+        card = colleague_tab.page.locator("app-sidebar .user-card")
+        expect(card.locator(".badge")).to_be_visible()
+        card.click()
         badge = colleague_tab.page.locator("app-messaging-dropdown .badge")
         expect(badge).to_be_visible()
         unread_before = int(badge.inner_text())
-        colleague_tab.step("message-00-unread", "The messages button counts the messages you have not read yet")
+        colleague_tab.step("message-00-unread", "Your name opens Notifications, Messages and Tasks; each counts what is new")
         colleague_tab.page.get_by_text(title).filter(visible=True).first.click()
         expect(colleague_tab.page.get_by_text("I submitted the job; the metadata table is ready for review").first).to_be_visible()
         if unread_before > 1:

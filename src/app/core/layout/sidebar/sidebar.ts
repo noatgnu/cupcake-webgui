@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, OnInit, OnDestroy, computed, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, OnInit, OnDestroy, computed, effect, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { CommonModule } from '@angular/common';
@@ -29,6 +29,15 @@ export class Sidebar implements OnInit, OnDestroy {
   private subscription?: Subscription;
 
   isCollapsed = signal(false);
+  activityOpen = signal(false);
+  private notificationDropdown = viewChild(NotificationDropdown);
+  private messagingDropdown = viewChild(MessagingDropdown);
+  private taskDropdown = viewChild(AsyncTaskDropdown);
+  activityCount = computed(() =>
+    (this.notificationDropdown()?.unreadCount() ?? 0)
+    + (this.messagingDropdown()?.unreadCount() ?? 0)
+    + (this.taskDropdown()?.activeCount() ?? 0)
+  );
   currentUser = this.authService.currentUser;
   siteConfig = this.siteConfigService.siteConfig;
   isDemoMode = signal(false);
@@ -49,6 +58,10 @@ export class Sidebar implements OnInit, OnDestroy {
       const info = this.demoModeService.demoMode();
       this.isDemoMode.set(info.isActive);
     });
+  }
+
+  toggleActivity(): void {
+    this.activityOpen.update(open => !open);
   }
 
   ngOnInit(): void {

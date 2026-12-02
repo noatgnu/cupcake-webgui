@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, OnDestroy, signal, ElementRef, ViewChild, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, OnDestroy, signal, ElementRef, ViewChild, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { AsyncTaskStatus, TaskStatus, TASK_TYPE_LABELS, AsyncTaskMonitorService } from '@noatgnu/cupcake-core';
 import { DropdownCoordinator } from '../../services/dropdown-coordinator';
@@ -11,6 +11,8 @@ import { DropdownCoordinator } from '../../services/dropdown-coordinator';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AsyncTaskDropdown implements OnInit, OnDestroy {
+  label = input('');
+
   private asyncTaskService = inject(AsyncTaskMonitorService);
   private router = inject(Router);
   private dropdownCoordinator = inject(DropdownCoordinator);
@@ -115,13 +117,15 @@ export class AsyncTaskDropdown implements OnInit, OnDestroy {
   }
 
   getButtonClass(): string {
-    const baseClasses = 'btn position-relative p-2';
+    const baseClasses = this.label()
+      ? 'btn btn-sm w-100 d-flex align-items-center gap-2 text-start menu-row'
+      : 'btn position-relative p-2';
     if (this.isOpen()) {
       return `${baseClasses} btn-primary`;
     }
     if (this.activeCount() > 0) {
       return `${baseClasses} btn-outline-primary`;
     }
-    return `${baseClasses} btn-link text-decoration-none`;
+    return `${baseClasses} btn-link text-decoration-none${this.label() ? ' text-body' : ''}`;
   }
 }

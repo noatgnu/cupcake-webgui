@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, OnDestroy, signal, ElementRef, ViewChild, effect } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, OnDestroy, signal, ElementRef, ViewChild, effect } from '@angular/core';
 
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -14,6 +14,8 @@ import { DropdownCoordinator } from '../../services/dropdown-coordinator';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NotificationDropdown implements OnInit, OnDestroy {
+  label = input('');
+
   private notificationService = inject(NotificationService);
   private router = inject(Router);
   private wsService = inject(CommunicationWebSocketService);
@@ -100,14 +102,16 @@ export class NotificationDropdown implements OnInit, OnDestroy {
   }
 
   getButtonClass(): string {
-    const baseClasses = 'btn position-relative p-2';
+    const baseClasses = this.label()
+      ? 'btn btn-sm w-100 d-flex align-items-center gap-2 text-start menu-row'
+      : 'btn position-relative p-2';
     if (this.isOpen()) {
       return `${baseClasses} btn-primary`;
     }
     if (this.unreadCount() > 0) {
       return `${baseClasses} btn-outline-primary`;
     }
-    return `${baseClasses} btn-link text-decoration-none`;
+    return `${baseClasses} btn-link text-decoration-none${this.label() ? ' text-body' : ''}`;
   }
 
   markAsRead(notification: Notification): void {

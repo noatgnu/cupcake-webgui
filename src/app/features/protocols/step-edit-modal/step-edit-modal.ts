@@ -113,7 +113,7 @@ export class StepEditModal implements OnInit {
       }
     }
 
-    if (searchStart >= 0 && searchStart <= index) {
+    if (searchStart >= 0 && searchStart <= index && !text.substring(searchStart, index).includes('%')) {
       const searchTerm = text.substring(searchStart, index).toLowerCase();
       this.filterReagents(searchTerm);
       this.showDropdownAtCursor();
@@ -227,18 +227,9 @@ export class StepEditModal implements OnInit {
       deleteStart++;
 
       const deleteLength = this.currentCursorIndex - deleteStart;
-      this.quillEditor.deleteText(deleteStart, deleteLength);
-      this.quillEditor.insertText(deleteStart, '%' + template);
-
-      const newCursorPosition = deleteStart + template.length + 1;
-
-      const updatedContent = this.quillEditor.root.innerHTML;
-      this.stepForm.patchValue({ stepDescription: updatedContent }, { emitEvent: false });
-
-      setTimeout(() => {
-        this.quillEditor.setSelection(newCursorPosition);
-        this.quillEditor.focus();
-      }, 0);
+      this.quillEditor.deleteText(deleteStart, deleteLength, 'user');
+      this.quillEditor.insertText(deleteStart, '%' + template, 'user');
+      this.quillEditor.setSelection(deleteStart + template.length + 1, 'user');
     }
     this.hideDropdown();
   }

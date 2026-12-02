@@ -1,8 +1,11 @@
 """A logged-in browser tab on one of the apps, shared by the browser tests of the screens and their workflows."""
 
 import json
+import mimetypes
 import os
 import re
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
@@ -24,6 +27,8 @@ async () => {
 }
 """
 VIEWPORT = {"width": 1440, "height": 900}
+LOCAL_BUILD = os.environ.get("CUPCAKE_FRONTEND_DIST", "")
+SERVED_BY_TARGET = ("/api/", "/ws", "/media/", "/internal/", "/static/", "/admin/", "/help/")
 PINNED_ADDRESS = os.environ.get("CUPCAKE_RESOLVE", "")
 PINNED_HOSTS = []
 
@@ -118,12 +123,39 @@ SECRETS_BLANKED = """document.querySelectorAll("[data-secret], ngb-modal-window 
 })"""
 
 
+def local_build_route(folder, origin):
+    """A route handler that answers the app's files from the build in folder, with the API addresses of origin."""
+    root = Path(folder).resolve()
+    scheme, host = urlsplit(origin).scheme, urlsplit(origin).netloc
+    api = f"{scheme}://{host}/api/v1".encode()
+    websocket = f"{'wss' if scheme == 'https' else 'ws'}://{host}/ws".encode()
+
+    def handle(route):
+        path = urlsplit(route.request.url).path
+        if path.startswith(SERVED_BY_TARGET):
+            route.continue_()
+            return
+        file = (root / path.lstrip("/")).resolve()
+        if root not in file.parents or not file.is_file():
+            file = root / "index.html"
+        body = file.read_bytes()
+        if file.suffix == ".js":
+            body = body.replace(b"https://localhost/api/v1", api).replace(b"wss://localhost/ws", websocket)
+        route.fulfill(status=200, body=body, content_type=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+
+    return handle
+
+
 class Screen:
     """A logged-in browser tab on one of the apps, recording API requests that failed."""
 
     def __init__(self, browser, base_url, folder, screenshots, access=None, refresh=None):
         """Open a tab on base_url, logged in when tokens are given."""
         self.context = browser.new_context(ignore_https_errors=True, viewport=VIEWPORT)
+        cupcake = os.environ.get("CUPCAKE_URL", "").rstrip("/")
+        if LOCAL_BUILD and cupcake and base_url.rstrip("/") == cupcake:
+            origin = "{0.scheme}://{0.netloc}".format(urlsplit(cupcake))
+            self.context.route(origin + "/**", local_build_route(LOCAL_BUILD, origin))
         if access:
             self.context.add_init_script(TOKENS_SCRIPT % (json.dumps(access), json.dumps(refresh)))
         self.page = self.context.new_page()

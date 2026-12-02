@@ -120,27 +120,32 @@
           <app-async-task-dropdown></app-async-task-dropdown>
         </div>
       } @else {
-        <div class="mb-2 p-2 border rounded">
+        <button type="button" class="btn btn-outline-secondary w-100 mb-2 p-2 text-start text-body user-card"
+                [attr.aria-expanded]="activityOpen()" aria-controls="user-activity"
+                [title]="activityOpen() ? 'Hide notifications, messages and tasks' : 'Notifications, messages and tasks'"
+                (click)="toggleActivity()">
           <div class="d-flex align-items-center gap-2">
             <i class="bi bi-person-circle fs-4"></i>
-            <div class="flex-grow-1 small">
-              <div class="d-flex align-items-center justify-content-between">
-                <div class="fw-semibold">{{ user.username }}</div>
-                <div class="d-flex gap-1">
-                  @if (showNotifications()) {
-                    <app-notification-dropdown></app-notification-dropdown>
-                  }
-                  @if (showMessages()) {
-                    <app-messaging-dropdown></app-messaging-dropdown>
-                  }
-                  <app-async-task-dropdown></app-async-task-dropdown>
-                </div>
-              </div>
+            <div class="flex-grow-1 small user-details">
+              <div class="fw-semibold text-truncate">{{ user.username }}</div>
               @if (user.email) {
-                <div class="text-muted" style="font-size: 0.75rem;">{{ user.email }}</div>
+                <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ user.email }}</div>
               }
             </div>
+            @if (activityCount() > 0) {
+              <span class="badge rounded-pill bg-danger">{{ activityCount() > 99 ? '99+' : activityCount() }}</span>
+            }
+            <i class="bi" [class.bi-chevron-up]="activityOpen()" [class.bi-chevron-down]="!activityOpen()"></i>
           </div>
+        </button>
+        <div id="user-activity" class="mb-2 flex-column gap-1" [class.d-flex]="activityOpen()" [class.d-none]="!activityOpen()">
+          @if (showNotifications()) {
+            <app-notification-dropdown label="Notifications"></app-notification-dropdown>
+          }
+          @if (showMessages()) {
+            <app-messaging-dropdown label="Messages"></app-messaging-dropdown>
+          }
+          <app-async-task-dropdown label="Tasks"></app-async-task-dropdown>
         </div>
       }
     }

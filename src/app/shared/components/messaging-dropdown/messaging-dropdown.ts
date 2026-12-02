@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal, ElementRef, ViewChild, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal, ElementRef, ViewChild, effect, untracked } from '@angular/core';
 
 import { Router } from '@angular/router';
 import { MessageThreadService } from '@noatgnu/cupcake-mint-chocolate';
@@ -14,6 +14,8 @@ import { ThreadReads } from '../../services/thread-reads';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MessagingDropdown {
+  label = input('');
+
   private messageThreadService = inject(MessageThreadService);
   private router = inject(Router);
   private dropdownCoordinator = inject(DropdownCoordinator);
@@ -85,14 +87,16 @@ export class MessagingDropdown {
   }
 
   getButtonClass(): string {
-    const baseClasses = 'btn position-relative p-2';
+    const baseClasses = this.label()
+      ? 'btn btn-sm w-100 d-flex align-items-center gap-2 text-start menu-row'
+      : 'btn position-relative p-2';
     if (this.isOpen()) {
       return `${baseClasses} btn-success`;
     }
     if (this.unreadCount() > 0) {
       return `${baseClasses} btn-outline-success`;
     }
-    return `${baseClasses} btn-link text-decoration-none`;
+    return `${baseClasses} btn-link text-decoration-none${this.label() ? ' text-body' : ''}`;
   }
 
   viewThread(thread: MessageThread): void {

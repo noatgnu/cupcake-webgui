@@ -4,11 +4,19 @@
     [class]="getButtonClass()"
     (click)="toggleDropdown()"
     type="button">
-    <i class="bi bi-bell fs-5"></i>
-    @if (unreadCount() > 0) {
-      <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-        {{ unreadCount() > 99 ? '99+' : unreadCount() }}
-      </span>
+    @if (label()) {
+      <i class="bi bi-bell"></i>
+      <span class="flex-grow-1">{{ label() }}</span>
+      @if (unreadCount() > 0) {
+        <span class="badge rounded-pill bg-danger">{{ unreadCount() > 99 ? '99+' : unreadCount() }}</span>
+      }
+    } @else {
+      <i class="bi bi-bell fs-5"></i>
+      @if (unreadCount() > 0) {
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+          {{ unreadCount() > 99 ? '99+' : unreadCount() }}
+        </span>
+      }
     }
   </button>
 

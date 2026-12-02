@@ -1,5 +1,7 @@
 # Cupcake
 
+The [developer manual](https://noatgnu.github.io/cupcake-manual/developer/latest/index.html) covers how the Cupcake repositories fit together, setting up, conventions, releasing and testing.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.4.
 
 ## Development server

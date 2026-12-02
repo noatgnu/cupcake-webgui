@@ -46,3 +46,11 @@
   background: var(--bs-tertiary-bg);
   color: var(--bs-body-color);
 }
+
+.user-details {
+  min-width: 0;
+}
+
+.user-card {
+  border-color: var(--bs-border-color);
+}

@@ -26,6 +26,8 @@ Configuration, through environment variables:
                         Tailscale; WebKit cannot be pointed at it, so its tests are skipped
   CUPCAKE_CA_FILE       a certificate authority to trust besides the usual ones, such as a k3s cluster's
                         cupcake-k3s-ca.crt
+  CUPCAKE_FRONTEND_DIST  a local build of the Cupcake app, such as dist/cupcake/browser, that the browser tests
+                        load in place of the target's, with the API still on the target
 
 The browser tests need the Playwright browsers:  poetry run playwright install chromium firefox webkit
 (WebKit also needs its system libraries, once:  sudo <venv>/bin/playwright install-deps webkit)

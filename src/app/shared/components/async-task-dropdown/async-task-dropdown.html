@@ -5,11 +5,19 @@
     (click)="toggleDropdown()"
     type="button"
     [title]="'Active tasks: ' + activeCount()">
-    <i class="bi bi-list-task fs-5"></i>
-    @if (activeCount() > 0) {
-      <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-        {{ activeCount() > 99 ? '99+' : activeCount() }}
-      </span>
+    @if (label()) {
+      <i class="bi bi-list-task"></i>
+      <span class="flex-grow-1">{{ label() }}</span>
+      @if (activeCount() > 0) {
+        <span class="badge rounded-pill bg-danger">{{ activeCount() > 99 ? '99+' : activeCount() }}</span>
+      }
+    } @else {
+      <i class="bi bi-list-task fs-5"></i>
+      @if (activeCount() > 0) {
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+          {{ activeCount() > 99 ? '99+' : activeCount() }}
+        </span>
+      }
     }
   </button>
 
