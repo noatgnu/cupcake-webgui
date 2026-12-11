@@ -3,6 +3,7 @@ import { Component, OnInit, OnDestroy, Input, signal, computed, ViewChild, Eleme
 import { NgbModal, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu } from '@ng-bootstrap/ng-bootstrap';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { JobMetadataValueEditor } from './job-metadata-value-editor';
 import {
   MetadataTable,
   MetadataColumn,
@@ -44,6 +45,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   @Input() tableId!: number;
+  @Input() jobId: number | null = null;
   @Input() showStaffOnlyFilter = false;
   @Input() readonlyMode = false;
   @Input() canEditStaffOnly = false;
@@ -265,6 +267,17 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
     return true;
   }
 
+  private openValueEditor(config: MetadataValueEditConfig) {
+    const jobId = this.jobId;
+    const modalRef = this.modalService.open(jobId === null ? MetadataValueEditModal : JobMetadataValueEditor, {
+      size: 'lg',
+      backdrop: 'static'
+    });
+    modalRef.componentInstance.config = config;
+    if (jobId !== null) modalRef.componentInstance.jobId = jobId;
+    return modalRef;
+  }
+
   editSampleColumnValue(column: MetadataColumn, sampleIndex: number): void {
     if (!this.canEditColumn(column) || !column.id) return;
     const table = this.table();
@@ -289,12 +302,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       possibleDefaultValues: column.possibleDefaultValues
     };
 
-    const modalRef = this.modalService.open(MetadataValueEditModal, {
-      size: 'lg',
-      backdrop: 'static'
-    });
-
-    modalRef.componentInstance.config = config;
+    const modalRef = this.openValueEditor(config);
 
     modalRef.componentInstance.valueSaved.subscribe((value: string) => {
       const requestData = {
@@ -344,12 +352,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       possibleDefaultValues: column.possibleDefaultValues
     };
 
-    const modalRef = this.modalService.open(MetadataValueEditModal, {
-      size: 'lg',
-      backdrop: 'static'
-    });
-
-    modalRef.componentInstance.config = config;
+    const modalRef = this.openValueEditor(config);
 
     modalRef.componentInstance.valueSaved.subscribe((value: string) => {
       const requestData = {

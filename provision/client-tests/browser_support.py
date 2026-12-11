@@ -132,11 +132,12 @@ def local_build_route(folder, origin):
 
     def handle(route):
         path = urlsplit(route.request.url).path
-        if path.startswith(SERVED_BY_TARGET):
+        file = (root / path.lstrip("/")).resolve()
+        is_built_file = root in file.parents and file.is_file()
+        if path.startswith(SERVED_BY_TARGET) and not (path.startswith("/media/") and is_built_file):
             route.continue_()
             return
-        file = (root / path.lstrip("/")).resolve()
-        if root not in file.parents or not file.is_file():
+        if not is_built_file:
             file = root / "index.html"
         body = file.read_bytes()
         if file.suffix == ".js":

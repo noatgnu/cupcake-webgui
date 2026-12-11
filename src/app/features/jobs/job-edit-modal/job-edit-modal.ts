@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, OnInit, computed } from '@angular/core';
 
+import { ProjectPicker } from '../../../shared/components/project-picker';
 import { FormsModule } from '@angular/forms';
 import { NgbActiveModal, NgbTypeaheadModule } from '@ng-bootstrap/ng-bootstrap';
 import { InstrumentJobService, InstrumentJob } from '@noatgnu/cupcake-macaron';
@@ -9,7 +10,7 @@ import { debounceTime, distinctUntilChanged, map, switchMap, catchError } from '
 
 @Component({
   selector: 'app-job-edit-modal',
-  imports: [FormsModule, NgbTypeaheadModule],
+  imports: [FormsModule, NgbTypeaheadModule, ProjectPicker],
   templateUrl: './job-edit-modal.html',
   styleUrl: './job-edit-modal.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -24,6 +25,7 @@ export class JobEditModal implements OnInit {
   isStaffEdit = false;
 
   jobName = signal('');
+  projectIds = signal<number[]>([]);
   funder = signal('');
   costCenter = signal('');
   sampleNumber = signal(1);
@@ -58,6 +60,7 @@ export class JobEditModal implements OnInit {
   ngOnInit(): void {
     if (this.job) {
       this.jobName.set(this.job.jobName || '');
+      this.projectIds.set(this.job.project == null ? [] : [this.job.project]);
       this.funder.set(this.job.funder || '');
       this.costCenter.set(this.job.costCenter || '');
       this.sampleNumber.set(this.job.sampleNumber || 1);
@@ -158,6 +161,10 @@ export class JobEditModal implements OnInit {
     }
 
     const updateData: any = {};
+    const projectId = this.projectIds()[0] ?? null;
+    if (projectId !== (this.job.project ?? null)) {
+      updateData.project = projectId;
+    }
 
     if (this.jobName().trim() !== this.job.jobName) {
       updateData.jobName = this.jobName().trim();

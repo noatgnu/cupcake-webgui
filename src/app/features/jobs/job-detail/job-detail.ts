@@ -34,10 +34,7 @@ export class JobDetail implements OnInit {
     if (!jobValue || !user) return false;
 
     const isOwnerInDraft = jobValue.user === user.id && jobValue.status === Status.DRAFT;
-    const canEditAfterSubmission = !!jobValue.canEdit &&
-      (jobValue.status === Status.SUBMITTED ||
-       jobValue.status === Status.PENDING ||
-       jobValue.status === Status.IN_PROGRESS);
+    const canEditAfterSubmission = !isOwnerInDraft && !!jobValue.canEdit;
 
     return isOwnerInDraft || canEditAfterSubmission;
   });
@@ -109,7 +106,7 @@ export class JobDetail implements OnInit {
     const jobValue = this.job();
     if (!jobValue) return;
 
-    if (!this.isDraft() && this.hasStaffAccess()) {
+    if (!this.isDraft() || !this.isJobOwner()) {
       this.openEditModal();
     } else {
       this.router.navigate(['/jobs/submit'], {

@@ -71,9 +71,7 @@ export class JobSubmission implements OnInit {
     switch (this.currentStep()) {
       case 1:
         const hasJobTitle = this.state.jobTitle().trim().length > 0;
-        const hasProject = this.state.selectedProjectId() !== null ||
-                          (this.state.projectTitle().trim().length > 0 && this.state.projectDescription().trim().length > 0);
-        return hasJobTitle && hasProject && this.state.jobId() !== null;
+        return hasJobTitle && this.state.jobId() !== null;
       case 2:
         return this.state.selectedLabGroupId() !== null;
       case 3:
@@ -215,8 +213,8 @@ export class JobSubmission implements OnInit {
 
     const projectId = this.state.selectedProjectId();
 
-    if (projectId) {
-      this.createJobWithProject(projectId);
+    if (projectId !== null || !this.state.projectTitle().trim()) {
+      this.createJobWithProject(projectId ?? undefined);
     } else {
       const projectData: ProjectCreateRequest = {
         projectName: this.state.projectTitle(),
@@ -237,7 +235,7 @@ export class JobSubmission implements OnInit {
     }
   }
 
-  createJobWithProject(projectId: number): void {
+  createJobWithProject(projectId?: number): void {
     const jobData: InstrumentJobCreateRequest = {
       jobType: JobType.ANALYSIS,
       jobName: this.state.jobTitle(),
@@ -303,6 +301,8 @@ export class JobSubmission implements OnInit {
             }
           });
           return;
+        } else if (this.originalJobData?.project != null) {
+          updateData.project = null;
         }
         break;
       case 2:

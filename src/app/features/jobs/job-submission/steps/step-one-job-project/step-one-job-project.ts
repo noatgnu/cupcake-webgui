@@ -17,14 +17,15 @@ export class StepOneJobProjectComponent {
   saveAndContinue = output<void>();
 
   canCreateDraft(): boolean {
-    return this.state.jobTitle().trim().length > 0 && this.state.projectTitle().trim().length > 0;
+    return this.state.jobTitle().trim().length > 0;
   }
 
   canGoNext(): boolean {
-    return this.state.jobTitle().trim().length > 0 && this.state.projectTitle().trim().length > 0;
+    return this.state.jobTitle().trim().length > 0;
   }
 
   onProjectTitleInput(value: string): void {
+    this.state.selectedProjectId.set(null);
     this.state.projectTitle.set(value);
     this.state.projectSearchSubject.next(value);
     this.state.showProjectSuggestions.set(true);

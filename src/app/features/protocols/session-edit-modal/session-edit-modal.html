@@ -8,6 +8,7 @@
 
 <div class="modal-body">
   <form [formGroup]="sessionForm">
+    <app-project-picker [multiple]="true" [(selectedIds)]="projectIds" [disabled]="saving()" />
     <div class="mb-3">
       <label for="sessionName" class="form-label">
         Session Name <span class="text-danger">*</span>

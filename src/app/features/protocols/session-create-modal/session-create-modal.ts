@@ -4,12 +4,13 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { SessionService } from '@noatgnu/cupcake-red-velvet';
 import type { Session, ProtocolModel } from '@noatgnu/cupcake-red-velvet';
+import { ProjectPicker } from '../../../shared/components/project-picker';
 import { ToastService } from '@noatgnu/cupcake-core';
 import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-session-create-modal',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ProjectPicker],
   templateUrl: './session-create-modal.html',
   styleUrl: './session-create-modal.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -29,6 +30,7 @@ export class SessionCreateModal {
   });
 
   saving = signal(false);
+  projectIds = signal<number[]>([]);
 
   createSession(): void {
     if (!this.sessionForm.valid) {
@@ -42,7 +44,8 @@ export class SessionCreateModal {
     this.sessionService.createSession({
       name: formValue.name,
       enabled: formValue.enabled,
-      protocols: [this.protocol.id]
+      protocols: [this.protocol.id],
+      ...(this.projectIds().length ? { projects: this.projectIds() } : {})
     }).subscribe({
       next: (session: Session) => {
         this.toastService.success('Session created successfully');

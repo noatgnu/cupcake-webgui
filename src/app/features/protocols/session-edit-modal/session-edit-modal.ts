@@ -5,11 +5,12 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { SessionService } from '@noatgnu/cupcake-red-velvet';
 import type { Session } from '@noatgnu/cupcake-red-velvet';
+import { ProjectPicker } from '../../../shared/components/project-picker';
 import { ToastService, User, UserManagementService } from '@noatgnu/cupcake-core';
 
 @Component({
   selector: 'app-session-edit-modal',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ProjectPicker],
   templateUrl: './session-edit-modal.html',
   styleUrl: './session-edit-modal.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -24,6 +25,7 @@ export class SessionEditModal implements OnInit {
   @Input() session!: Session;
 
   saving = signal(false);
+  projectIds = signal<number[]>([]);
   editors = signal<User[]>([]);
   viewers = signal<User[]>([]);
   searchTerm = signal('');
@@ -39,6 +41,7 @@ export class SessionEditModal implements OnInit {
 
   ngOnInit(): void {
     if (this.session) {
+      this.projectIds.set([...(this.session.projects ?? [])]);
       this.sessionForm.patchValue({
         name: this.session.name,
         enabled: this.session.enabled,
@@ -112,7 +115,13 @@ export class SessionEditModal implements OnInit {
     this.saving.set(true);
     const formValue = this.sessionForm.value;
 
+    const originalProjects = this.session.projects ?? [];
+    const selectedProjects = this.projectIds();
+    const projectsChanged = originalProjects.length !== selectedProjects.length ||
+      selectedProjects.some(id => !originalProjects.includes(id));
+
     this.sessionService.updateSession(this.session.id, {
+      ...(projectsChanged ? { projects: selectedProjects } : {}),
       name: formValue.name,
       enabled: formValue.enabled,
       startedAt: formValue.startedAt || undefined,

@@ -11,7 +11,7 @@ import re
 import pytest
 from example_sdrf import CELL_LINE, EXAMPLE_SDRF, ROWS, SAMPLES, STUDY
 from playwright.sync_api import expect
-from steps_support import browser, modal, owner_cupcake  # noqa: F401
+from steps_support import admin_cupcake, browser, modal, owner_cupcake  # noqa: F401
 from support import created, lab, results, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
@@ -147,3 +147,63 @@ def test_drafting_a_job_and_changing_its_samples(owner_cupcake, draft_with_table
     tab.page.locator(".collapse-steps").click()
     expect(tab.page.locator(".job-panel-left.collapsed")).to_have_count(0)
 
+
+
+def test_project_session_metadata_suggestions(admin_cupcake, api, api_url, cleanup):
+    tab = admin_cupcake
+
+    def create(resource, payload):
+        item = created(api.post(api_url + resource, json=payload, timeout=30), resource)
+        cleanup(f"{resource}{item['id']}/")
+        return item
+
+    project = create("projects/", {"project_name": "HEp-3 dormancy study"})
+    session = create("sessions/", {"name": "HEp-3 Dormancy Run 1", "projects": [project["id"]]})
+    annotation = create("session-annotations/", {
+        "session": session["id"],
+        "annotation_data": {"annotation_type": "text", "annotation": "Sample preparation observations"},
+    })
+    column_name = "characteristics[organism]"
+    value = "Homo sapiens"
+    annotation_column = api.post(
+        api_url + f"session-annotations/{annotation['id']}/add_metadata_column/",
+        json={"name": column_name, "type": "characteristics", "value": value},
+        timeout=30,
+    )
+    assert annotation_column.status_code == 201, annotation_column.text
+
+    table = create("metadata-tables/", {"name": "HEp-3 sample metadata", "sample_count": 1})
+    column_response = api.post(
+        api_url + f"metadata-tables/{table['id']}/add_column/",
+        json={"column_data": {"name": column_name, "type": "characteristics"}},
+        timeout=30,
+    )
+    assert column_response.ok, column_response.text
+    column_id = column_response.json()["column"]["id"]
+    job = create("instrument-jobs/", {
+        "job_name": "HEp-3 dormancy analysis",
+        "job_type": "analysis",
+        "metadata_table": table["id"],
+        "project": project["id"],
+    })
+
+    tab.open(f"jobs/{job['id']}", "app-job-detail", job["job_name"])
+    expect(tab.page.get_by_text(project["project_name"], exact=True)).to_be_visible()
+    tab.step("job-project-assignment", "The job belongs to the project that contains the session.")
+    tab.page.get_by_title("Edit default value", exact=True).click()
+    dialog = modal(tab)
+    expect(dialog.get_by_role("heading", name="Project Session Annotations")).to_be_visible()
+    suggestion = dialog.get_by_role("button", name=value, exact=True)
+    expect(suggestion).to_be_visible()
+    tab.step("job-project-suggestions", "The metadata editor offers the organism value from a session annotation in the same project.")
+    suggestion.click()
+    expect(dialog.locator('[formcontrolname="value"]').filter(visible=True).first).to_have_value(value)
+    dialog.get_by_role("button", name="Save Value").click()
+    expect(dialog).to_have_count(0)
+    saved_value = tab.page.locator("app-metadata-table-editor .metadata-cell").get_by_text(value, exact=True)
+    expect(saved_value).to_be_visible()
+    saved_value.scroll_into_view_if_needed()
+    saved = api.get(api_url + f"metadata-columns/{column_id}/", timeout=30)
+    assert saved.ok, saved.text
+    assert saved.json()["value"] == value
+    tab.step("job-project-suggestion-saved", "The job metadata table shows the organism value after saving.")
