@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { ToastService } from '@noatgnu/cupcake-core';
-import { SessionService } from '@noatgnu/cupcake-red-velvet';
+import { ProjectService, SessionService } from '@noatgnu/cupcake-red-velvet';
 import { of } from 'rxjs';
 
 import { SessionCreateModal } from './session-create-modal';
@@ -17,11 +17,14 @@ describe('SessionCreateModal', () => {
     sessionService = jasmine.createSpyObj('SessionService', ['createSession']);
     sessionService.createSession.and.returnValue(of({ id: 9, name: 'run' } as any));
     activeModal = jasmine.createSpyObj('NgbActiveModal', ['close', 'dismiss']);
+    const projectService = jasmine.createSpyObj<ProjectService>('ProjectService', ['getProjects']);
+    projectService.getProjects.and.returnValue(of({ count: 0, results: [] }));
     await TestBed.configureTestingModule({
       imports: [SessionCreateModal],
       providers: [
         provideRouter([]),
         { provide: SessionService, useValue: sessionService },
+        { provide: ProjectService, useValue: projectService },
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) }
       ]
