@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 import pytest
 from playwright.sync_api import expect
 from steps_support import browser, fill, retype, modal, owner_cupcake  # noqa: F401
-from support import created, lab, results, unique  # noqa: F401
+from support import RAB10_STEP, created, lab, results, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
 
@@ -60,7 +60,7 @@ def test_annotating_a_step_with_files_sketches_calculations_and_bookings(owner_c
                                                                           api_url, tmp_path):
     tab, owner, session = owner_cupcake, lab["owner"], lab["session"]
     count = len(step_annotations(owner, api_url, session["id"]))
-    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", "Add trypsin and incubate")
+    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", RAB10_STEP)
 
     photo = tmp_path / "gel.png"
     photo.write_bytes(bytes.fromhex(
@@ -68,7 +68,7 @@ def test_annotating_a_step_with_files_sketches_calculations_and_bookings(owner_c
         "1f15c4890000000d49444154789c6360f8cf000000030101003bd0a8370000000049454e44ae426082"))
     dialog = open_annotation(tab, "modeUpload")
     dialog.locator("#annotationFile").set_input_files(str(photo))
-    dialog.locator("#annotationText").fill("Gel after digestion")
+    dialog.locator("#annotationText").fill("Rab10 expression gel")
     tab.step("annotation-01-upload", "Attaching a file, here a photo of the gel, with a description")
     count = save_annotation(tab, dialog, owner, api_url, session["id"], count)
 
@@ -124,7 +124,7 @@ def test_annotating_a_step_with_files_sketches_calculations_and_bookings(owner_c
 
 def test_running_a_step_timer(owner_cupcake, lab):
     tab, session = owner_cupcake, lab["session"]
-    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", "Add trypsin and incubate")
+    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", RAB10_STEP)
     tab.step("timer-01-step", "A timed step shows its timer, with Start beside it")
     tab.page.locator("button[title='Start Timer']").first.click()
     pause = tab.page.locator("button[title='Pause Timer']").first
@@ -157,7 +157,7 @@ def test_sharing_a_session_and_exporting_it(owner_cupcake, lab, api_url):
     shared = owner.get(api_url + f"sessions/{session['id']}/", timeout=30).json()
     assert outsider.user["id"] in shared.get("viewers", []), f"the user was not added as a viewer: {shared}"
 
-    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", "Add trypsin and incubate")
+    tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", RAB10_STEP)
     with tab.page.expect_response(lambda response: "export" in response.url and response.request.method == "GET",
                                   timeout=120000) as exported:
         tab.page.locator("button[title='Export session with all protocols and annotations as HTML']").first.click()
@@ -165,7 +165,7 @@ def test_sharing_a_session_and_exporting_it(owner_cupcake, lab, api_url):
     download = link.get("download_url") or link.get("downloadUrl")
     assert download, f"the export gave no download address: {link}"
     page = owner.get(download, timeout=120)
-    assert page.ok and "Add trypsin and incubate" in page.text, f"the exported page lacks the session: {page.status_code}"
+    assert page.ok and RAB10_STEP in page.text, f"the exported page lacks the session: {page.status_code}"
     for page in tab.context.pages[1:]:
         page.close()
     tab.step("share-03-export", "Export HTML downloads the session, with its protocols and annotations, as a web page")

@@ -134,15 +134,15 @@ def test_creating_a_custom_vocabulary_and_importing_its_terms(admin_vanilla, api
 
 def test_writing_a_protocol_and_running_it_as_a_session(owner_cupcake, lab, api_url):
     tab, owner = owner_cupcake, lab["owner"]
-    title = unique("tryptic digestion")
-    session_name = unique("digestion run")
+    title = unique("Rab10 expression and purification")
+    session_name = unique("Rab10 Overnight Culture")
     try:
         tab.open("protocols", "app-protocol-list")
         tab.step("protocol-01-list", "Your protocols, with Create Protocol at the top")
 
         tab.page.get_by_role("button", name="Create Protocol").first.click()
         dialog = modal(tab)
-        dialog.locator("#protocolDescription").fill("In-solution digestion of cell lysate with trypsin")
+        dialog.locator("#protocolDescription").fill("Expression, phosphorylation, purification and quality control of Rab10 (1-181).")
         fill(dialog.locator("#protocolTitle"), title)
         tab.step("protocol-02-new", "Naming and describing a new protocol")
         dialog.get_by_role("button", name=re.compile("Create Protocol")).click()
@@ -152,20 +152,20 @@ def test_writing_a_protocol_and_running_it_as_a_session(owner_cupcake, lab, api_
         tab.page.locator(".card-header", has_text="Sections").locator("button.btn-primary").click()
         section_title = tab.page.locator("#sectionDescription")
         expect(section_title).to_be_visible()
-        section_title.fill("Digestion")
+        section_title.fill("Overnight culture")
         section_form = tab.page.locator("form", has=section_title)
         section_form.locator("app-duration-input input").nth(2).fill("30")
         tab.step("protocol-04-section", "Adding a section and giving it a title and duration")
         section_form.locator("button.btn-success").click()
-        expect(tab.page.locator(".list-group-item, .section-item", has_text="Digestion").first).to_be_visible()
+        expect(tab.page.locator(".list-group-item, .section-item", has_text="Overnight culture").first).to_be_visible()
 
         tab.page.get_by_role("button", name=re.compile("Add Step")).first.click()
         dialog = modal(tab)
-        dialog.locator(".ql-editor").fill("Add trypsin at 1:50 and incubate overnight at 37 °C")
+        dialog.locator(".ql-editor").fill("Transfer the selected colony into 300 mL LB broth medium.")
         tab.step("protocol-05-step", "Writing a step of the section")
         dialog.get_by_role("button", name=re.compile("Create Step")).click()
         expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
-        expect(tab.page.get_by_text("Add trypsin at 1:50").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text("Transfer the selected colony").filter(visible=True).first).to_be_visible()
         tab.step("protocol-06-written", "The protocol with its section and step")
 
         tab.page.get_by_role("button", name=re.compile("Start Session")).first.click()
@@ -181,16 +181,16 @@ def test_writing_a_protocol_and_running_it_as_a_session(owner_cupcake, lab, api_
         assert made and made[0]["enabled"] is False, f"a new session should start private: {made}"
         tab.page.locator("button[title='Open Session']").first.click()
         expect(tab.page.locator("app-session-detail")).to_be_visible()
-        expect(tab.page.get_by_text("Add trypsin at 1:50").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text("Transfer the selected colony").filter(visible=True).first).to_be_visible()
         tab.step("protocol-09-session", "The session, showing the first step to carry out")
 
         tab.page.get_by_role("button", name="Add Annotation").first.click()
         dialog = modal(tab)
-        dialog.locator("#textAnnotation").fill("Lysate looked cloudy, spun down before adding trypsin")
+        dialog.locator("#textAnnotation").fill("Selected an isolated colony. Labelled the flask Rab10-01.")
         tab.step("protocol-10-note", "Writing a note on the step")
         dialog.locator(".modal-footer button.btn-primary").last.click()
         expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
-        expect(tab.page.get_by_text("Lysate looked cloudy").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text("Selected an isolated colony").filter(visible=True).first).to_be_visible()
         tab.step("protocol-11-noted", "The note saved on the step for everyone in the session")
     finally:
         for session in results(owner.get(api_url + "sessions/", params={"search": session_name, "limit": 10}, timeout=30)):
@@ -203,9 +203,9 @@ def test_writing_a_protocol_and_running_it_as_a_session(owner_cupcake, lab, api_
 
 def test_naming_a_step_reagent_in_the_step_with_templates(owner_cupcake, lab, api_url):
     tab, owner = owner_cupcake, lab["owner"]
-    title = unique("templated digestion")
-    reagent_name = unique("Trypsin")
-    session_name = unique("templated run")
+    title = unique("Rab10 reagent templates")
+    reagent_name = unique("LB broth medium")
+    session_name = unique("Rab10 template run")
     try:
         tab.open("protocols", "app-protocol-list")
         tab.page.get_by_role("button", name="Create Protocol").first.click()
@@ -215,27 +215,27 @@ def test_naming_a_step_reagent_in_the_step_with_templates(owner_cupcake, lab, ap
         expect(tab.page.locator("app-protocol-editor")).to_be_visible()
         tab.page.locator(".card-header", has_text="Sections").locator("button.btn-primary").click()
         section_title = tab.page.locator("#sectionDescription")
-        section_title.fill("Digestion")
+        section_title.fill("Overnight culture")
         tab.page.locator("form", has=section_title).locator("button.btn-success").click()
-        expect(tab.page.get_by_role("heading", name=re.compile("Steps: Digestion"))).to_be_visible()
+        expect(tab.page.get_by_role("heading", name=re.compile("Steps: Overnight culture"))).to_be_visible()
         tab.page.wait_for_load_state("networkidle")
         tab.page.get_by_role("button", name=re.compile("Add Step")).first.click()
         dialog = modal(tab)
-        dialog.locator(".ql-editor").fill("Digest the lysate")
+        dialog.locator(".ql-editor").fill("Transfer the selected colony")
         dialog.get_by_role("button", name=re.compile("Create Step")).click()
         expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
-        expect(tab.page.get_by_text("Digest the lysate").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text("Transfer the selected colony").filter(visible=True).first).to_be_visible()
         tab.page.wait_for_load_state("networkidle")
 
         tab.page.locator("button[title='Add Reagent']").first.click()
         dialog = modal(tab)
         fill(dialog.locator("#reagentName"), reagent_name)
         dialog.locator(".modal-title").click()
-        dialog.locator("#reagentUnit").select_option("ug")
-        fill(dialog.locator("#quantity"), "2")
+        dialog.locator("#reagentUnit").select_option("mL")
+        fill(dialog.locator("#quantity"), "300")
         dialog.locator("#scalable").check()
         fill(dialog.locator("#scalableFactor"), "2")
-        tab.step("template-01-reagent", "Adding a reagent to the step: 2 ug of trypsin, scalable by a factor of 2")
+        tab.step("template-01-reagent", "Adding a reagent to the step: 300 mL of LB broth medium, scalable by a factor of 2")
         dialog.locator(".modal-footer .btn-primary").click()
         expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
         expect(tab.page.get_by_text(reagent_name).filter(visible=True).first).to_be_visible()
@@ -252,34 +252,45 @@ def test_naming_a_step_reagent_in_the_step_with_templates(owner_cupcake, lab, ap
         tab.page.locator("button[title='Edit Step']").first.click()
         dialog = modal(tab)
         editor = dialog.locator(".ql-editor")
-        editor.fill("Add")
-        editor.press("Control+End")
-        tab.page.keyboard.type(" %tryp")
+        def move_to_end():
+            editor.evaluate("""node => {
+                node.focus();
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                range.collapse(false);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }""")
+
+        editor.fill("Transfer the selected colony into")
+        move_to_end()
+        tab.page.keyboard.type(" %broth")
         suggestions = dialog.locator(".dropdown-menu.show", has_text=reagent_name)
         expect(suggestions).to_be_visible()
         tab.step("template-03-suggest", "Typing a space, % and part of a reagent's name suggests its templates")
         suggestions.locator("button.dropdown-item", has_text=".quantity%").first.click()
         expect(suggestions).to_be_hidden()
         expect(editor).to_contain_text(".quantity%")
-        expect(editor).not_to_contain_text("%tryp")
+        expect(editor).not_to_contain_text("%broth")
         expect(editor).to_be_focused()
         tab.page.keyboard.type(" ")
         expect(editor).to_contain_text(".quantity% ")
         reagent_row = dialog.locator("tr", has_text=reagent_name)
-        for button, text_after in (("bi-rulers", " of "), ("bi-tag", " ("), ("bi-calculator", " "),
-                                   ("bi-rulers", " for a double batch) and incubate overnight at 37 °C")):
-            editor.press("Control+End")
+        for button, text_after in (("bi-rulers", " "), ("bi-tag", " ("), ("bi-calculator", " "),
+                                   ("bi-rulers", " for a double batch).")):
+            move_to_end()
             reagent_row.locator(f"button:has(i.{button})").click()
-            editor.press("Control+End")
+            move_to_end()
             tab.page.keyboard.type(text_after)
         expect(editor).to_contain_text(".scaled_quantity%")
         tab.step("template-04-written", "The rest written with the insert buttons of Step Reagents")
         dialog.get_by_role("button", name="Preview").click()
-        expect(dialog.get_by_text(f"Add 2 ug of {reagent_name} (4 ug").first).to_be_visible()
+        expect(dialog.get_by_text(f"Transfer the selected colony into 300 mL {reagent_name} (600 mL").first).to_be_visible()
         tab.step("template-05-preview", "Preview shows the step with its templates filled in")
         dialog.get_by_role("button", name=re.compile("Save Changes")).click()
         expect(tab.page.locator("ngb-modal-window")).to_have_count(0)
-        expect(tab.page.get_by_text(f"Add 2 ug of {reagent_name}").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text(f"Transfer the selected colony into 300 mL {reagent_name}").filter(visible=True).first).to_be_visible()
         tab.step("template-06-filled", "The protocol shows the reagent's quantity, unit and name in the step")
 
         tab.page.get_by_role("button", name=re.compile("Start Session")).first.click()
@@ -290,7 +301,7 @@ def test_naming_a_step_reagent_in_the_step_with_templates(owner_cupcake, lab, ap
         tab.page.get_by_text(session_name).filter(visible=True).first.click()
         tab.page.locator("button[title='Open Session']").first.click()
         expect(tab.page.locator("app-session-detail")).to_be_visible()
-        expect(tab.page.get_by_text(f"Add 2 ug of {reagent_name}").filter(visible=True).first).to_be_visible()
+        expect(tab.page.get_by_text(f"Transfer the selected colony into 300 mL {reagent_name}").filter(visible=True).first).to_be_visible()
         tab.step("template-07-session", "The filled-in step in a session")
     finally:
         for session in results(owner.get(api_url + "sessions/", params={"search": session_name, "limit": 10}, timeout=30)):

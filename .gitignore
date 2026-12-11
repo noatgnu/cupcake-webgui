@@ -66,3 +66,8 @@ Thumbs.db
 /e2e/auth-states/
 /playwright-report/
 /blob-report/
+
+# Python test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/

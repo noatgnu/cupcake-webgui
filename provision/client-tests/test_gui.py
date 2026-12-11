@@ -17,7 +17,7 @@ import re
 import pytest
 from browser_support import TIMEOUT_MS, Screen, launch_options
 from playwright.sync_api import expect, sync_playwright
-from support import created, lab, share_a_lab_group, unique  # noqa: F401
+from support import RAB10_STEP, created, lab, share_a_lab_group, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
 
@@ -116,12 +116,12 @@ SCREENS = [
     ("cupcake", "owner", "home/devices", "app-devices-view", [], "cupcake-devices", "Device tokens"),
     ("cupcake", "owner", "protocols", "app-protocol-list", ["protocol.protocol_title"], "cupcake-protocols", "Protocols"),
     (
-        "cupcake", "owner", "protocols/{protocol.id}/edit", "app-protocol-editor", ["Add trypsin and incubate"],
+        "cupcake", "owner", "protocols/{protocol.id}/edit", "app-protocol-editor", [RAB10_STEP],
         "cupcake-protocol-editor", "Editing a protocol's sections and steps",
     ),
     ("cupcake", "owner", "protocols/sessions", "app-session-list", ["session.name"], "cupcake-sessions", "Sessions"),
     (
-        "cupcake", "owner", "protocols/sessions/{session.id}", "app-session-detail", ["Add trypsin and incubate"],
+        "cupcake", "owner", "protocols/sessions/{session.id}", "app-session-detail", [RAB10_STEP],
         "cupcake-session", "Working through a session step by step",
     ),
     ("cupcake", "owner", "protocols/timers", "app-timekeeper-standalone", [], "cupcake-timers", "Timers"),
@@ -213,7 +213,7 @@ def test_signing_in_through_the_login_form(browser, cupcake_url, vanilla_url, sc
 
 def test_starting_a_step_timer_from_the_session(tabs, sample, lab, api_url):
     tab = tabs[("cupcake", "owner")]
-    tab.open(f"protocols/sessions/{sample['session']['id']}", "app-session-detail", "Add trypsin and incubate")
+    tab.open(f"protocols/sessions/{sample['session']['id']}", "app-session-detail", RAB10_STEP)
     clock = tab.page.get_by_text(re.compile(r"^\s*00:10:00\.00\s*$")).first
     expect(clock).to_be_visible()
     clock.locator("xpath=following::button[contains(@class, 'btn-success')][1]").click()
@@ -249,7 +249,7 @@ THEMES = [
 THEMED_SCREENS = [
     ("cupcake", "owner", "home", "app-home", [], "cupcake-home", "The home dashboard"),
     (
-        "cupcake", "owner", "protocols/sessions/{session.id}", "app-session-detail", ["Add trypsin and incubate"],
+        "cupcake", "owner", "protocols/sessions/{session.id}", "app-session-detail", [RAB10_STEP],
         "cupcake-session", "A session step",
     ),
     (

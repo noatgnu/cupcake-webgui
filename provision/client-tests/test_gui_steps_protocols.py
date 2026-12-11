@@ -9,10 +9,10 @@ CUPCAKE_ALLOW_WRITES=1 and Chromium for Playwright.
 import re
 
 import pytest
-from example_sdrf import CELL_LINE, DISEASE, ENZYMES, SAMPLES, STUDY
+from example_sdrf import CELL_LINE, DISEASE, SAMPLES, STUDY
 from playwright.sync_api import expect
 from steps_support import browser, confirm_with, fill, retype, modal, owner_cupcake  # noqa: F401
-from support import created, lab, results, unique  # noqa: F401
+from support import RAB10_PROTOCOL, created, lab, results, unique  # noqa: F401
 
 pytestmark = [pytest.mark.login, pytest.mark.writes]
 
@@ -89,9 +89,9 @@ def test_grouping_work_into_a_project(owner_cupcake, lab, api_url):
 
 def test_sharing_rating_and_deleting_a_protocol(owner_cupcake, lab, api_url):
     tab, owner = owner_cupcake, lab["owner"]
-    title = unique(f"{ENZYMES[2]} deglycosylation")
+    title = unique(RAB10_PROTOCOL)
     protocol = created(owner.post(api_url + "protocols/", json={"protocol_title": title,
-                                                                "protocol_description": f"Removing N-glycans with {ENZYMES[2]} before {ENZYMES[0]} digestion"}, timeout=30),
+                                                                "protocol_description": "Expression, phosphorylation, purification and quality control of Rab10 (1-181)."}, timeout=30),
                        "protocol")
     try:
         tab.open("protocols", "app-protocol-list")

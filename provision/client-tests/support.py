@@ -29,17 +29,23 @@ def results(response):
     return body["results"] if isinstance(body, dict) and "results" in body else body
 
 
+RAB10_PROTOCOL = "Expression and purification of Rab10 (1-181)"
+RAB10_SECTION = "Overnight culture"
+RAB10_STEP = "Transfer the selected colony into 300 mL LB broth medium."
+RAB10_SESSION = "Rab10 Overnight Culture"
+
+
 @pytest.fixture(scope="module")
 def lab(api, api_url, make_user, cleanup):
     """A protocol with one timed step, used in a session shared by its owner with an editor and a viewer."""
     owner, editor, viewer, outsider = (make_user(role) for role in ("owner", "editor", "viewer", "outsider"))
 
-    protocol = created(owner.post(api_url + "protocols/", json={"protocol_title": unique("protocol")}, timeout=30), "protocol")
+    protocol = created(owner.post(api_url + "protocols/", json={"protocol_title": unique(RAB10_PROTOCOL)}, timeout=30), "protocol")
     cleanup(f"protocols/{protocol['id']}/")
     section = created(
         owner.post(
             api_url + "sections/",
-            json={"protocol": protocol["id"], "section_description": "Digestion", "section_duration": 600},
+            json={"protocol": protocol["id"], "section_description": RAB10_SECTION, "section_duration": 600},
             timeout=30,
         ),
         "section",
@@ -50,7 +56,7 @@ def lab(api, api_url, make_user, cleanup):
             json={
                 "protocol": protocol["id"],
                 "step_section": section["id"],
-                "step_description": "Add trypsin and incubate",
+                "step_description": RAB10_STEP,
                 "step_duration": 600,
             },
             timeout=30,
@@ -58,7 +64,7 @@ def lab(api, api_url, make_user, cleanup):
         "step",
     )
     session = created(
-        owner.post(api_url + "sessions/", json={"name": unique("session"), "protocols": [protocol["id"]]}, timeout=30),
+        owner.post(api_url + "sessions/", json={"name": unique(RAB10_SESSION), "protocols": [protocol["id"]]}, timeout=30),
         "session",
     )
     cleanup(f"sessions/{session['id']}/")
