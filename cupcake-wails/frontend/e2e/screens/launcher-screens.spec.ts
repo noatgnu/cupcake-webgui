@@ -241,6 +241,34 @@ test.describe('Launcher windows', () => {
     await screenshot(page, LINEUP, 'management-03-output', 'The output of a command as it runs');
   });
 
+  test('backup and restore: database and media backups in System Management', async ({ page }) => {
+    const calls = await openWindow(page, 'management', { width: 700, height: 600 }, {
+      ListBackups: [
+        { name: 'default-2026-12-13-090000.sqlite3', path: '/backups/default-2026-12-13-090000.sqlite3', size: 12451840, createdAt: '2026-12-13T09:00:00Z', type: 'database' },
+        { name: 'default-2026-12-12-090000.sqlite3', path: '/backups/default-2026-12-12-090000.sqlite3', size: 12103680, createdAt: '2026-12-12T09:00:00Z', type: 'database' },
+        { name: 'media-2026-12-13-090100.tar.gz', path: '/backups/media-2026-12-13-090100.tar.gz', size: 48234496, createdAt: '2026-12-13T09:01:00Z', type: 'media' },
+      ],
+    });
+    const dbBackupRow = page.locator('.command-row', { hasText: 'Database Backup' });
+    const restoreMediaRow = page.locator('.command-row', { hasText: 'Restore Media' });
+    await restoreMediaRow.scrollIntoViewIfNeeded();
+    await expect(dbBackupRow).toContainText('2');
+    await expect(restoreMediaRow).toContainText('1');
+    await screenshot(page, LINEUP, 'backup-01-management', 'System Management lists Database Backup, Media Backup, Restore Database, Restore Media, and Import Pre-built Database with existing backup counts.');
+
+    await dbBackupRow.locator('.btn-exec').click();
+    await expect.poll(() => called(calls, 'CreateDatabaseBackup').length).toBe(1);
+    for (const output of [
+      'Backing Up Database: db.sqlite3',
+      'Writing file to default-2026-12-13-153000.sqlite3',
+      'Database backup completed.',
+    ]) {
+      await emitMockEvent(page, 'command:output', { command: 'dbbackup', output, type: 'info' });
+    }
+    await expect(page.locator('.term-viewport')).toContainText('Database backup completed.');
+    await screenshot(page, LINEUP, 'backup-02-output', 'Running Database Backup streams Django dbbackup progress and completion output in System Management.');
+  });
+
   test('debug console', async ({ page }) => {
     await openWindow(page, 'debug', { width: 800, height: 600 });
     for (const [message, type] of [
