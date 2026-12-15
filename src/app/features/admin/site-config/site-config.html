@@ -115,6 +115,22 @@
 
             <div class="card mb-4">
               <div class="card-header">
+                <h5 class="mb-0">Notebook Backups</h5>
+              </div>
+              <div class="card-body">
+                <div class="mb-3">
+                  <label for="backupCrossAccountReplay" class="form-label">Replaying a backup from another account</label>
+                  <select class="form-select" id="backupCrossAccountReplay" [value]="formData().backupCrossAccountReplay" (change)="updateField('backupCrossAccountReplay', $any($event.target).value)" [disabled]="!canEdit()">
+                    <option value="blocked">Blocked</option>
+                    <option value="admin_approval">Allowed after staff approval</option>
+                  </select>
+                  <div class="form-text">When a user restores a notebook backup made under a different account, its unsent changes are only replayed to this server if a staff member approves the request under Replay Requests.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card mb-4">
+              <div class="card-header">
                 <div class="d-flex justify-content-between align-items-center">
                   <h5 class="mb-0">Whisper C++ Transcription Settings</h5>
                   <button type="button" class="btn btn-sm btn-outline-primary" (click)="refreshWhisperModels()" [disabled]="refreshingWhisperModels() || !canEdit()">
@@ -280,6 +296,9 @@
 
                   <dt class="col-sm-6">Deletion Window:</dt>
                   <dd class="col-sm-6">{{ config()?.bookingDeletionWindowMinutes }} min</dd>
+
+                  <dt class="col-sm-6">Backup Replay:</dt>
+                  <dd class="col-sm-6">{{ config()?.backupCrossAccountReplay === 'admin_approval' ? 'Staff approval' : 'Blocked' }}</dd>
 
                   <dt class="col-sm-6">Whisper Model:</dt>
                   <dd class="col-sm-6">

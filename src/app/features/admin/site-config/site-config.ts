@@ -28,6 +28,7 @@ export class SiteConfig implements OnInit {
     allowUserRegistration: false,
     enableOrcidLogin: false,
     bookingDeletionWindowMinutes: 30,
+    backupCrossAccountReplay: 'blocked',
     whisperCppModel: ''
   });
 
@@ -67,6 +68,7 @@ export class SiteConfig implements OnInit {
           allowUserRegistration: config.allowUserRegistration,
           enableOrcidLogin: config.enableOrcidLogin,
           bookingDeletionWindowMinutes: config.bookingDeletionWindowMinutes,
+          backupCrossAccountReplay: config.backupCrossAccountReplay ?? 'blocked',
           logoUrl: config.logoUrl,
           whisperCppModel: config.whisperCppModel
         };
@@ -140,6 +142,7 @@ export class SiteConfig implements OnInit {
         allowUserRegistration: currentConfig.allowUserRegistration,
         enableOrcidLogin: currentConfig.enableOrcidLogin,
         bookingDeletionWindowMinutes: currentConfig.bookingDeletionWindowMinutes,
+        backupCrossAccountReplay: currentConfig.backupCrossAccountReplay ?? 'blocked',
         logoUrl: currentConfig.logoUrl,
         whisperCppModel: currentConfig.whisperCppModel
       };

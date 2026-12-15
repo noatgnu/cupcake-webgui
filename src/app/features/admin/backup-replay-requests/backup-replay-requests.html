@@ -1,0 +1,84 @@
+<div class="container-fluid h-100 d-flex flex-column p-0">
+  <app-admin-navbar></app-admin-navbar>
+
+  <nav class="navbar navbar-expand-lg bg-body-tertiary shadow-sm">
+    <div class="container-fluid">
+      <span class="navbar-brand fw-bold mb-0 h4">
+        <i class="bi bi-arrow-repeat me-2"></i>Backup Replay Requests
+      </span>
+      <div class="btn-group" role="group" aria-label="Filter requests">
+        @for (filter of filters; track filter.value) {
+          <button type="button" class="btn btn-sm"
+                  [class.btn-primary]="statusFilter() === filter.value"
+                  [class.btn-outline-primary]="statusFilter() !== filter.value"
+                  (click)="setFilter(filter.value)">{{ filter.label }}</button>
+        }
+      </div>
+    </div>
+  </nav>
+
+  <div class="flex-grow-1 p-4 overflow-auto">
+    <p class="text-muted">
+      A user who restores a notebook backup made under a different account can ask to send its unsent changes to this server.
+      Approve only when you know the backup and the person. An approval lasts 7 days and covers only the listed changes.
+    </p>
+
+    @if (loading()) {
+      <div class="text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Loading</span></div></div>
+    } @else if (requests().length === 0) {
+      <div class="alert alert-info" data-testid="no-replay-requests">
+        {{ statusFilter() === 'pending' ? 'No requests are waiting for a decision.' : 'No replay requests yet.' }}
+      </div>
+    } @else {
+      @for (request of requests(); track request.id) {
+        <div class="card mb-3" [attr.data-testid]="'replay-request-' + request.id">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span><strong>{{ request.requesterUsername }}</strong> wants to replay a backup from <strong>{{ request.sourceUsername || 'an unknown account' }}</strong></span>
+            <span class="badge" [class]="statusBadge(request.status)">{{ request.status }}</span>
+          </div>
+          <div class="card-body">
+            <dl class="row mb-2">
+              <dt class="col-sm-3">Requested</dt>
+              <dd class="col-sm-9">{{ request.createdAt | date: 'medium' }}</dd>
+              <dt class="col-sm-3">Backup made</dt>
+              <dd class="col-sm-9">{{ request.backupCreatedAt ? (request.backupCreatedAt | date: 'medium') : 'Unknown' }}</dd>
+              <dt class="col-sm-3">Changes</dt>
+              <dd class="col-sm-9">
+                {{ operationCount(request) }} in total
+                <ul class="mb-0 small">
+                  @for (entry of request.operationSummary | keyvalue; track entry.key) {
+                    <li>{{ entry.key }}: {{ entry.value }}</li>
+                  }
+                </ul>
+              </dd>
+              @if (request.reason) {
+                <dt class="col-sm-3">Reason</dt>
+                <dd class="col-sm-9">{{ request.reason }}</dd>
+              }
+              @if (request.decidedByUsername) {
+                <dt class="col-sm-3">Decided by</dt>
+                <dd class="col-sm-9">{{ request.decidedByUsername }} on {{ request.decidedAt | date: 'medium' }}@if (request.decisionNote) {: {{ request.decisionNote }}}</dd>
+              }
+              @if (request.status === 'approved' && request.expiresAt) {
+                <dt class="col-sm-3">Expires</dt>
+                <dd class="col-sm-9">{{ request.expiresAt | date: 'medium' }}</dd>
+              }
+            </dl>
+            @if (request.status === 'pending') {
+              <div class="d-flex gap-2 align-items-start">
+                <input type="text" class="form-control form-control-sm" placeholder="Note for the requester (optional)"
+                       [ngModel]="notes()[request.id] ?? ''" (ngModelChange)="setNote(request.id, $event)"
+                       [attr.aria-label]="'Note for request ' + request.id">
+                <button type="button" class="btn btn-sm btn-success" [disabled]="decidingId() === request.id" (click)="decide(request, true)">Approve</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="decidingId() === request.id" (click)="decide(request, false)">Deny</button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @if (total() > requests().length) {
+        <p class="text-muted small">Showing the {{ requests().length }} most recent of {{ total() }} requests.</p>
+      }
+    }
+  </div>
+</div>

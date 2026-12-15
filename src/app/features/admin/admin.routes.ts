@@ -11,6 +11,7 @@ import { WifiAdmin } from './wifi-admin/wifi-admin';
 import { RemoteAccessAdmin } from './remote-access-admin/remote-access-admin';
 import { PluginAdmin } from './plugin-admin/plugin-admin';
 import { PowerAdmin } from './power-admin/power-admin';
+import { BackupReplayRequests } from './backup-replay-requests/backup-replay-requests';
 import { environment } from '../../../environments/environment';
 
 const applianceGuard = () => {
@@ -32,6 +33,12 @@ export const adminRoutes: Routes = [
     component: SiteConfig,
     canActivate: [adminGuard],
     title: 'Site Configuration'
+  },
+  {
+    path: 'replay-requests',
+    component: BackupReplayRequests,
+    canActivate: [adminGuard],
+    title: 'Backup Replay Requests'
   },
   {
     path: 'worker-status',
