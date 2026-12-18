@@ -112,3 +112,18 @@
 
   &:hover { color: var(--cupcake-text-muted); }
 }
+
+.candidate-row.active {
+  color: var(--native-accent-text);
+
+  &,
+  &:hover {
+    background: var(--native-accent);
+  }
+
+  .path,
+  .row-meta {
+    color: inherit;
+    opacity: 0.8;
+  }
+}

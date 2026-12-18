@@ -515,38 +515,7 @@ func (b *BackendManager) RunManagementCommand(backendDir, pythonPath, command st
 
 	managePy := filepath.Join(backendDir, "manage.py")
 
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		allArgs := append([]string{command}, args...)
-		argsStr := "["
-		for i, arg := range allArgs {
-			if i > 0 {
-				argsStr += ", "
-			}
-			argsStr += fmt.Sprintf("'%s'", strings.ReplaceAll(arg, "'", "\\'"))
-		}
-		argsStr += "]"
-
-		wrapperScript := fmt.Sprintf(`
-import sys
-import multiprocessing
-
-_original_get_context = multiprocessing.get_context
-def _patched_get_context(method=None):
-    if method == 'fork':
-        return _original_get_context('spawn')
-    return _original_get_context(method)
-multiprocessing.get_context = _patched_get_context
-
-import runpy
-sys.argv = ['manage.py'] + %s
-runpy.run_path('manage.py', run_name='__main__')
-`, argsStr)
-		cmd = exec.Command(pythonPath, "-c", wrapperScript)
-	} else {
-		cmdArgs := append([]string{managePy, command}, args...)
-		cmd = exec.Command(pythonPath, cmdArgs...)
-	}
+	cmd := manageCommand(pythonPath, managePy, append([]string{command}, args...)...)
 	cmd.Dir = backendDir
 	cmd.Env = b.getBackendEnv(backendDir)
 	hideWindow(cmd)

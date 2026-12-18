@@ -129,43 +129,13 @@
 }
 
 .btn-opt {
-  background: transparent;
-  border: 1px solid var(--cupcake-border);
-  color: var(--cupcake-text-faint);
-  width: 20px;
-  height: 20px;
-  border-radius: var(--native-control-radius);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   font-size: 12px;
 
-  &:hover { border-color: var(--cupcake-border-light); color: var(--cupcake-text-muted); }
-  &.active { border-color: var(--cupcake-primary); color: var(--cupcake-primary); }
+  &.active { color: var(--native-accent); }
 }
 
 .btn-exec {
-  background: var(--cupcake-border);
-  border: 1px solid var(--cupcake-border-light);
-  color: var(--cupcake-text-muted);
-  padding: 2.5px 9.5px;
-  border-radius: var(--native-control-radius);
-  font-size: 10.5px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-
-  &:hover:not(:disabled) {
-    background: var(--cupcake-border-light);
-    color: var(--cupcake-text);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+  min-width: 56px;
 }
 
 .command-opts {
@@ -262,13 +232,8 @@
 }
 
 .btn-clear {
-  background: transparent;
-  border: none;
-  color: var(--cupcake-text-faint);
-  font-size: 9.5px;
-  cursor: pointer;
-
-  &:hover { color: var(--cupcake-text-dim); }
+  min-height: 18px;
+  font-size: var(--native-small);
 }
 
 .term-viewport {

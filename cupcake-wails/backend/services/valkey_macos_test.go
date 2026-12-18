@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -67,8 +68,11 @@ func TestExtractCondaPackageCopiesOnlyWantedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	server, err := os.Stat(filepath.Join(dest, "bin", "valkey-server"))
-	if err != nil || server.Mode().Perm()&0100 == 0 {
-		t.Fatalf("valkey-server missing or not executable: %v", err)
+	if err != nil {
+		t.Fatalf("valkey-server missing: %v", err)
+	}
+	if runtime.GOOS != "windows" && server.Mode().Perm()&0100 == 0 {
+		t.Fatal("valkey-server is not executable")
 	}
 	if body, _ := os.ReadFile(filepath.Join(dest, "lib", "libssl.3.dylib")); string(body) != "ssl" {
 		t.Fatalf("libssl.3.dylib = %q", body)

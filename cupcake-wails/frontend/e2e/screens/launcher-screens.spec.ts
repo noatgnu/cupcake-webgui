@@ -241,32 +241,60 @@ test.describe('Launcher windows', () => {
     await screenshot(page, LINEUP, 'management-03-output', 'The output of a command as it runs');
   });
 
-  test('backup and restore: database and media backups in System Management', async ({ page }) => {
-    const calls = await openWindow(page, 'management', { width: 700, height: 600 }, {
-      ListBackups: [
-        { name: 'default-2026-12-13-090000.sqlite3', path: '/backups/default-2026-12-13-090000.sqlite3', size: 12451840, createdAt: '2026-12-13T09:00:00Z', type: 'database' },
-        { name: 'default-2026-12-12-090000.sqlite3', path: '/backups/default-2026-12-12-090000.sqlite3', size: 12103680, createdAt: '2026-12-12T09:00:00Z', type: 'database' },
-        { name: 'media-2026-12-13-090100.tar.gz', path: '/backups/media-2026-12-13-090100.tar.gz', size: 48234496, createdAt: '2026-12-13T09:01:00Z', type: 'media' },
-      ],
+  test('backup and update: backend versions and backups in their own window', async ({ page }) => {
+    const folder = `/home/lab/.config/${APP_NAME.replace(/-wails$/, '')}/backend/backups`;
+    const backups = [
+      { name: 'default-2026-12-13-090000.sqlite3', path: `${folder}/default-2026-12-13-090000.sqlite3`, size: 12451840, createdAt: '2026-12-13T09:00:00Z', type: 'database' },
+      { name: 'media-2026-12-13-090100.tar', path: `${folder}/media-2026-12-13-090100.tar`, size: 48234496, createdAt: '2026-12-13T09:01:00Z', type: 'media' },
+      { name: 'default-2026-12-12-090000.sqlite3', path: `${folder}/default-2026-12-12-090000.sqlite3`, size: 12103680, createdAt: '2026-12-12T09:00:00Z', type: 'database' },
+    ];
+    const installed = { currentVersion: '0.0.24', portable: true, busy: false, lastUpdate: null, canRollBack: false };
+    const calls = await openWindow(page, 'backup-update', { width: 760, height: 640 }, {
+      GetBackendUpdateStatus: installed,
+      GetBackendReleases: RELEASES.filter(release => release.hasPortable),
+      GetBackupDirectory: folder,
+      GetDefaultBackupDirectory: folder,
+      ListBackups: backups,
     });
-    const dbBackupRow = page.locator('.command-row', { hasText: 'Database Backup' });
-    const restoreMediaRow = page.locator('.command-row', { hasText: 'Restore Media' });
-    await restoreMediaRow.scrollIntoViewIfNeeded();
-    await expect(dbBackupRow).toContainText('2');
-    await expect(restoreMediaRow).toContainText('1');
-    await screenshot(page, LINEUP, 'backup-01-management', 'System Management lists Database Backup, Media Backup, Restore Database, Restore Media, and Import Pre-built Database with existing backup counts.');
+    await expect(page.locator('#currentVersion')).toHaveText('0.0.24');
+    await expect(page.locator('#version')).toHaveValue('0.0.25');
+    await expect(page.locator('.backup-row')).toHaveCount(3);
+    await expect(page.locator('#backupDir bdi')).toHaveText(folder);
+    await screenshot(page, LINEUP, 'backup-update-01-overview', 'The installed backend version, the versions to install, and the backups');
 
-    await dbBackupRow.locator('.btn-exec').click();
-    await expect.poll(() => called(calls, 'CreateDatabaseBackup').length).toBe(1);
-    for (const output of [
-      'Backing Up Database: db.sqlite3',
-      'Writing file to default-2026-12-13-153000.sqlite3',
-      'Database backup completed.',
+    await page.locator('#install').click();
+    await expect.poll(() => called(calls, 'UpdateBackend').length).toBe(1);
+    expect(called(calls, 'UpdateBackend')[0].args).toEqual(['0.0.25']);
+    await emitMockEvent(page, 'backend-update:status', { ...installed, busy: true });
+    await emitMockEvent(page, 'backend-update:log', { message: 'Downloading backend 0.0.25', type: 'info' });
+    await emitMockEvent(page, 'backend-update:progress', { downloaded: 41943040, total: 67108864, percentage: 62.5, speed: 5242880 });
+    await expect(page.locator('.progress-row')).toContainText('63%');
+    await screenshot(page, LINEUP, 'backup-update-02-installing', 'Installing a new version: the download, while the backend keeps running');
+    for (const message of [
+      'Downloaded backend 0.0.25',
+      'Backing up the database and files before the update',
+      'Backed up default-2026-12-13-153000.sqlite3 and media-2026-12-13-153010.tar',
+      'Stopping the backend',
     ]) {
-      await emitMockEvent(page, 'command:output', { command: 'dbbackup', output, type: 'info' });
+      await emitMockEvent(page, 'backend-update:log', { message, type: 'info' });
     }
-    await expect(page.locator('.term-viewport')).toContainText('Database backup completed.');
-    await screenshot(page, LINEUP, 'backup-02-output', 'Running Database Backup streams Django dbbackup progress and completion output in System Management.');
+
+    const previous = { previousVersion: '0.0.24', newVersion: '0.0.25', backup: { database: backups[0].path, media: backups[1].path }, updatedAt: '2026-12-13T15:32:00Z' };
+    await emitMockEvent(page, 'backend-update:log', { message: 'Backend 0.0.25 is running', type: 'success' });
+    await emitMockEvent(page, 'backend-update:status', { currentVersion: '0.0.25', portable: true, busy: false, lastUpdate: previous, canRollBack: true });
+    await emitMockEvent(page, 'backend-update:finished', { success: true, message: 'Updated the backend from 0.0.24 to 0.0.25', previousVersion: '0.0.24', newVersion: '0.0.25', backupCreated: true, rolledBack: false });
+    await expect(page.locator('.msg-bar.success')).toContainText('Updated the backend from 0.0.24 to 0.0.25');
+    await expect(page.locator('#rollback')).toHaveText('Go back to 0.0.24');
+    await screenshot(page, LINEUP, 'backup-update-03-updated', 'The update finished, with the way back to the earlier version');
+
+    const row = page.locator('.backup-row[data-backup="default-2026-12-12-090000.sqlite3"]');
+    await row.locator('[data-action="restore"]').click();
+    await expect(page.locator('[data-confirm="restore"]')).toContainText('Restore default-2026-12-12-090000.sqlite3?');
+    await page.locator('[data-confirm="restore"]').scrollIntoViewIfNeeded();
+    await screenshot(page, LINEUP, 'backup-update-04-restore', 'Restoring an older database backup asks first');
+    await page.locator('[data-confirm="restore"] .btn-danger').click();
+    await expect.poll(() => called(calls, 'RestoreBackup').length).toBe(1);
+    expect(called(calls, 'RestoreBackup')[0].args).toEqual([backups[2].path]);
   });
 
   test('debug console', async ({ page }) => {

@@ -195,3 +195,18 @@
   font-size: 10.5px;
   color: var(--cupcake-text-dim);
 }
+
+.select-row.active {
+  color: var(--native-accent-text);
+
+  &,
+  &:hover {
+    background: var(--native-accent);
+  }
+
+  .row-meta,
+  .row-path {
+    color: inherit;
+    opacity: 0.8;
+  }
+}

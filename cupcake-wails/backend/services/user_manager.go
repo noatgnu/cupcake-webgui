@@ -5,7 +5,6 @@ import (
 	"log"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 )
@@ -62,12 +61,12 @@ func (u *UserManager) CreateSuperuser(backendDir, pythonPath, username, email, p
 	script := fmt.Sprintf(`
 from django.contrib.auth import get_user_model
 User = get_user_model()
-if not User.objects.filter(username='%s').exists():
-    User.objects.create_superuser('%s', '%s', '%s')
+if not User.objects.filter(username=%s).exists():
+    User.objects.create_superuser(%s, %s, %s)
     print('SUCCESS')
 else:
     print('EXISTS')
-`, username, username, email, password)
+`, pythonString(username), pythonString(username), pythonString(email), pythonString(password))
 
 	cmd := u.createShellCommand(pythonPath, backendDir, script)
 
@@ -98,8 +97,8 @@ func (u *UserManager) CheckUserExists(backendDir, pythonPath, username string) (
 	script := fmt.Sprintf(`
 from django.contrib.auth import get_user_model
 User = get_user_model()
-print('EXISTS' if User.objects.filter(username='%s').exists() else 'NOT_EXISTS')
-`, username)
+print('EXISTS' if User.objects.filter(username=%s).exists() else 'NOT_EXISTS')
+`, pythonString(username))
 
 	cmd := u.createShellCommand(pythonPath, backendDir, script)
 
@@ -115,11 +114,11 @@ func (u *UserManager) ChangePassword(backendDir, pythonPath, username, newPasswo
 	script := fmt.Sprintf(`
 from django.contrib.auth import get_user_model
 User = get_user_model()
-user = User.objects.get(username='%s')
-user.set_password('%s')
+user = User.objects.get(username=%s)
+user.set_password(%s)
 user.save()
 print('SUCCESS')
-`, username, newPassword)
+`, pythonString(username), pythonString(newPassword))
 
 	cmd := u.createShellCommand(pythonPath, backendDir, script)
 
@@ -169,34 +168,7 @@ func (u *UserManager) getBackendEnv(backendDir string) []string {
 func (u *UserManager) createShellCommand(pythonPath, backendDir, script string) *exec.Cmd {
 	managePy := filepath.Join(backendDir, "manage.py")
 
-	if runtime.GOOS == "windows" {
-		escapedScript := strings.ReplaceAll(script, "\\", "\\\\")
-		escapedScript = strings.ReplaceAll(escapedScript, "'", "\\'")
-		escapedScript = strings.ReplaceAll(escapedScript, "\n", "\\n")
-
-		wrapperScript := fmt.Sprintf(`
-import sys
-import multiprocessing
-
-_original_get_context = multiprocessing.get_context
-def _patched_get_context(method=None):
-    if method == 'fork':
-        return _original_get_context('spawn')
-    return _original_get_context(method)
-multiprocessing.get_context = _patched_get_context
-
-import runpy
-sys.argv = ['manage.py', 'shell', '-c', '''%s''']
-runpy.run_path('manage.py', run_name='__main__')
-`, escapedScript)
-		cmd := exec.Command(pythonPath, "-c", wrapperScript)
-		cmd.Dir = backendDir
-		cmd.Env = u.getBackendEnv(backendDir)
-		hideWindow(cmd)
-		return cmd
-	}
-
-	cmd := exec.Command(pythonPath, managePy, "shell", "-c", script)
+	cmd := manageCommand(pythonPath, managePy, "shell", "-c", script)
 	cmd.Dir = backendDir
 	cmd.Env = u.getBackendEnv(backendDir)
 	hideWindow(cmd)

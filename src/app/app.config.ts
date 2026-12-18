@@ -42,7 +42,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
     provideRouter(routes, withHashLocation()),
-    { provide: CUPCAKE_CORE_CONFIG, useValue: { apiUrl: environment.apiUrl } satisfies CupcakeCoreConfig },
+    { provide: CUPCAKE_CORE_CONFIG, useValue: { apiUrl: environment.apiUrl, defaultPalette: environment.isWails ? 'native' : 'default' } satisfies CupcakeCoreConfig },
     provideAppInitializer(resolveDesktopBackendUrls),
     provideHttpClient(withXhr(),
       withInterceptors([authInterceptor, maintenanceInterceptor])

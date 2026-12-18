@@ -3,10 +3,14 @@ package services
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestProcessMarkersIncludeTheFrameworkPythonApp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Python.framework is a macOS layout")
+	}
 	root := t.TempDir()
 	framework := filepath.Join(root, "Library", "Frameworks", "Python.framework", "Versions", "3.14")
 	os.MkdirAll(filepath.Join(framework, "bin"), 0755)
