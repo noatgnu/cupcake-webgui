@@ -81,7 +81,7 @@ test.describe('Cupcake Vanilla Wails Integration', () => {
   test('navigation routes work', async ({ page }) => {
     await page.goto('/#/python-selection');
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.title:has-text("Python Setup")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.section-lbl:has-text("Detected")')).toBeVisible({ timeout: 10000 });
 
     await page.goto('/#/management');
     await page.waitForLoadState('networkidle');
@@ -93,7 +93,7 @@ test.describe('Cupcake Vanilla Wails Integration', () => {
 
     await page.goto('/#/backend-download');
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.title:has-text("Backend Source")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.section-lbl:has-text("Mode")')).toBeVisible({ timeout: 10000 });
   });
 
   test('full initialization flow', async ({ page }) => {

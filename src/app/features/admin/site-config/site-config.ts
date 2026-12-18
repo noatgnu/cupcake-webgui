@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SiteConfigService, ToastService, AuthService } from '@noatgnu/cupcake-core';
 import type { SiteConfig as SiteConfigModel, SiteConfigUpdateRequest } from '@noatgnu/cupcake-core';
 import { AdminNavbar } from '../admin-navbar/admin-navbar';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-site-config',
@@ -32,6 +33,7 @@ export class SiteConfig implements OnInit {
     whisperCppModel: ''
   });
 
+  readonly transcriptionAvailable = !environment.isWails;
   availableWhisperModels = signal<any[]>([]);
   loadingWhisperModels = signal(false);
   refreshingWhisperModels = signal(false);
@@ -43,7 +45,9 @@ export class SiteConfig implements OnInit {
   ngOnInit(): void {
     this.checkPermissions();
     this.loadConfig();
-    this.loadAvailableWhisperModels();
+    if (this.transcriptionAvailable) {
+      this.loadAvailableWhisperModels();
+    }
   }
 
   checkPermissions(): void {

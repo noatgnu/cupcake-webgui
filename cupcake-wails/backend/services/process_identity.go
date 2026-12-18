@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 )
@@ -48,6 +49,22 @@ func ProcessMarker(path string) string {
 		return resolved
 	}
 	return path
+}
+
+var frameworkPythonBinary = regexp.MustCompile(`^(.*/Python\.framework/Versions/[^/]+)/bin/python[0-9.]*$`)
+
+// ProcessMarkers are the texts any of which identifies a process started from path: the path, the path with
+// symbolic links resolved and, for a macOS framework Python, the Python.app executable it runs as.
+func ProcessMarkers(path string) []string {
+	resolved := ProcessMarker(path)
+	markers := []string{path}
+	if resolved != path {
+		markers = append(markers, resolved)
+	}
+	if match := frameworkPythonBinary.FindStringSubmatch(resolved); match != nil {
+		markers = append(markers, match[1]+"/Resources/Python.app/Contents/MacOS/Python")
+	}
+	return markers
 }
 
 // DescriptionMatches reports whether a process description names marker; paths are compared without case on

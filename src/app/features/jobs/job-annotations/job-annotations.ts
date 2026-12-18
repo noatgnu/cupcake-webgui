@@ -20,6 +20,7 @@ import { MetadataTable, MetadataColumn, Websocket as CCVWebSocketService } from 
 import { AddAnnotationModal } from './add-annotation-modal/add-annotation-modal';
 import { WebvttEditor } from '../../protocols/webvtt-editor/webvtt-editor';
 import { Subscription } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-job-annotations',
@@ -685,6 +686,9 @@ export class JobAnnotations implements OnInit, OnDestroy {
   }
 
   canRetriggerTranscription(annotation: InstrumentJobAnnotation): boolean {
+    if (environment.isWails) {
+      return false;
+    }
     const user = this.currentUser();
     if (!user?.isStaff && !user?.isSuperuser) {
       return false;

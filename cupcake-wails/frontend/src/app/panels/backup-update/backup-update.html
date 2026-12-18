@@ -1,0 +1,137 @@
+<div class="backup-update-layout" appDialogKeys>
+  <main class="panel-main">
+    <section class="group" data-section="version">
+      <span class="section-lbl">Backend version</span>
+      <div class="box">
+        <div class="row">
+          <span class="lbl-inline">Installed</span>
+          <span class="value" id="currentVersion">{{ status()?.currentVersion ?? '...' }}</span>
+          @if (status(); as current) {
+            <span class="hint">{{ current.portable ? 'with bundled Python' : 'from source' }}</span>
+          }
+        </div>
+
+        <div class="row">
+          <label class="lbl-inline" for="version">Install</label>
+          <select id="version" class="field" [ngModel]="version()" (ngModelChange)="version.set($event)" [disabled]="busy() || releases().length === 0">
+            @if (releases().length === 0) {
+              <option value="">No versions found</option>
+            }
+            @for (release of releases(); track release.tag) {
+              <option [value]="release.tag">{{ release.tag }}{{ $first ? ' (latest)' : '' }}</option>
+            }
+          </select>
+          <button class="btn-primary" id="install" (click)="install()" [disabled]="!canInstall()" [title]="installHint()">
+            @if (updating()) {
+              <span class="spinner"></span>
+            }
+            Install
+          </button>
+        </div>
+        <p class="hint">The new version downloads while Cupcake keeps running. The database and files are backed up before it is installed, and the earlier version comes back by itself if the new one does not start.</p>
+        @if (releasesError()) {
+          <div class="msg-bar error"><i class="bi bi-exclamation-circle"></i> {{ releasesError() }} <button class="btn-sm" (click)="loadReleases()">Try again</button></div>
+        }
+
+        @if (status()?.lastUpdate; as last) {
+          <div class="row last-update" data-last-update>
+            <span class="hint grow">Updated from {{ last.previousVersion }} to {{ last.newVersion }} on {{ last.updatedAt | date: 'medium' }}.</span>
+            @if (status()?.canRollBack) {
+              <button class="btn-outline" id="rollback" (click)="ask({ kind: 'rollback' })" [disabled]="busy()">Go back to {{ last.previousVersion }}</button>
+            }
+          </div>
+          @if (pending()?.kind === 'rollback') {
+            <div class="confirm" data-confirm="rollback">
+              <span class="grow">Go back to {{ last.previousVersion }}? The database and files return to how they were before the update, so changes made since then are lost.</span>
+              <button class="btn-outline" (click)="pending.set(null)">Cancel</button>
+              <button class="btn-danger" (click)="confirm()">Go back</button>
+            </div>
+          }
+        }
+
+        @if (updating() || log().length > 0) {
+          @if (progress(); as download) {
+            <div class="progress-row">
+              <progress max="100" [value]="download.percentage"></progress>
+              <span class="hint">{{ download.percentage | number: '1.0-0' }}%</span>
+            </div>
+          }
+          <div class="activity" #activity>
+            @for (line of log(); track $index) {
+              <div class="activity-line" [class]="line.type">{{ line.message }}</div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="group" data-section="backups">
+      <span class="section-lbl">Backups</span>
+      <div class="box">
+        <div class="row">
+          <span class="lbl-inline">Folder</span>
+          <span class="value path selectable" id="backupDir" [title]="backupDir()">{{ backupDir() }}</span>
+          <button class="btn-sm" (click)="chooseFolder()" [disabled]="busy()">Change...</button>
+          @if (!usingDefaultDir()) {
+            <button class="btn-sm" id="resetFolder" (click)="resetFolder()" [disabled]="busy()">Use default</button>
+          }
+          <button class="btn-sm" (click)="openFolder()">Open</button>
+        </div>
+        <div class="row">
+          <span class="hint grow">{{ backups().length === 1 ? '1 backup' : backups().length + ' backups' }}</span>
+          <button class="btn-outline" id="backUpNow" (click)="backUpNow()" [disabled]="busy()">
+            @if (working() === 'backup') {
+              <span class="spinner"></span>
+            }
+            Back up now
+          </button>
+        </div>
+
+        <div class="backup-list" role="list">
+          @if (backups().length === 0) {
+            <div class="empty">No backups yet.</div>
+          }
+          @for (backup of backups(); track backup.path) {
+            <div class="backup-row" role="listitem" [attr.data-backup]="backup.name">
+              <i class="bi" [class.bi-database]="backup.type === 'database'" [class.bi-images]="backup.type !== 'database'"></i>
+              <div class="backup-info">
+                <span class="backup-name selectable">{{ backup.name }}</span>
+                <span class="hint">{{ typeLabel(backup.type) }} · {{ backup.createdAt | date: 'medium' }} · {{ formatSize(backup.size) }}</span>
+              </div>
+              @if (backup.type === 'database' || backup.type === 'media') {
+                <button class="btn-sm" data-action="restore" (click)="ask({ kind: 'restore', backup })" [disabled]="busy()">Restore</button>
+              }
+              <button class="btn-sm" data-action="delete" (click)="ask({ kind: 'delete', backup })" [disabled]="busy()">Delete</button>
+            </div>
+            @if (isPending('restore', backup)) {
+              <div class="confirm" data-confirm="restore">
+                <span class="grow">Restore {{ backup.name }}? It replaces the current {{ backup.type === 'database' ? 'database' : 'files' }}.</span>
+                <button class="btn-outline" (click)="pending.set(null)">Cancel</button>
+                <button class="btn-danger" (click)="confirm()">Restore</button>
+              </div>
+            }
+            @if (isPending('delete', backup)) {
+              <div class="confirm" data-confirm="delete">
+                <span class="grow">Delete {{ backup.name }}? This cannot be undone.</span>
+                <button class="btn-outline" (click)="pending.set(null)">Cancel</button>
+                <button class="btn-danger" (click)="confirm()">Delete</button>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="msg-bar error"><i class="bi bi-exclamation-circle"></i> {{ error() }}</div>
+    }
+    @if (notice()) {
+      <div class="msg-bar success"><i class="bi bi-check-circle-fill"></i> {{ notice() }}</div>
+    }
+  </main>
+
+  <footer class="panel-footer">
+    <div class="spacer"></div>
+    <button class="btn-outline" data-cancel (click)="close()">Close</button>
+  </footer>
+</div>

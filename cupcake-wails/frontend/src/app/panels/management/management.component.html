@@ -3,7 +3,10 @@
     <h1 class="title">System Management</h1>
     <div class="spacer"></div>
     <span class="status-dot"></span>
-    <span class="status-text">Port 8000</span>
+    @if (backendPort()) {
+      <span class="status-text">Port {{ backendPort() }}</span>
+    }
+    <button class="btn-sm" id="openBackupUpdate" (click)="openBackupUpdate()">Backup and Update...</button>
     <button class="btn-sm" (click)="refreshStats()">Refresh</button>
   </header>
 
@@ -54,20 +57,43 @@
                 }
               </button>
             </div>
+            @if (cmd.running) {
+              @let progress = commandProgress(cmd.name);
+              @if (progress) {
+                <div class="command-progress">
+                  @if (progress.percent >= 0) {
+                    <progress max="100" [value]="progress.percent"></progress>
+                  } @else {
+                    <progress></progress>
+                  }
+                  <span class="progress-text">{{ progressLabel(progress) }}</span>
+                </div>
+              }
+            }
             @if (cmd.expanded && cmd.options.length > 0) {
               <div class="command-opts">
                 @for (opt of cmd.options; track opt.key) {
                   @switch (opt.type) {
+                    @case ('choice') {
+                      <label class="opt-choice">
+                        {{ opt.label }}
+                        <select [value]="getOptionValue(cmd.name, opt.key)" (change)="setOptionValue(cmd.name, opt.key, $any($event.target).value)">
+                          @for (choice of opt.choices ?? []; track choice.value) {
+                            <option [value]="choice.value">{{ choice.label }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
                     @case ('boolean') {
                       <label class="opt-check">
-                        <input type="checkbox" [checked]="getOptionValue(cmd.name, opt.key)" (change)="setOptionValue(cmd.name, opt.key, $any($event.target).checked)" />
+                        <input type="checkbox" [checked]="getOptionValue(cmd.name, opt.key)" [disabled]="usesSnapshot(cmd.name, opt.key)" (change)="setOptionValue(cmd.name, opt.key, $any($event.target).checked)" />
                         {{ opt.label }}
                       </label>
                     }
                     @case ('number') {
                       <label class="opt-num">
                         {{ opt.label }}
-                        <input type="number" [value]="getOptionValue(cmd.name, opt.key)" [disabled]="cmd.name === 'load-ontologies' && getOptionValue('load-ontologies', 'noLimit')" (change)="setOptionValue(cmd.name, opt.key, +$any($event.target).value)" min="1" max="100000" />
+                        <input type="number" [value]="getOptionValue(cmd.name, opt.key)" [disabled]="usesSnapshot(cmd.name, opt.key) || (cmd.name === 'load-ontologies' && getOptionValue('load-ontologies', 'noLimit'))" (change)="setOptionValue(cmd.name, opt.key, +$any($event.target).value)" min="1" max="100000" />
                       </label>
                     }
                     @case ('select') {

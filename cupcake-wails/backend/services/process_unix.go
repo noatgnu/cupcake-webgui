@@ -4,8 +4,9 @@ package services
 
 import (
 	"os/exec"
+	"syscall"
 )
 
 func hideWindow(cmd *exec.Cmd) {
-	// No-op on non-Windows platforms
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }

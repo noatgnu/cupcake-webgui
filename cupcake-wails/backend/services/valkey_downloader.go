@@ -99,6 +99,10 @@ func (v *ValkeyDownloader) DownloadValkey(destPath string) error {
 		}
 	}
 
+	if runtime.GOOS == "darwin" {
+		return v.downloadMacValkey(destPath)
+	}
+
 	url := v.getDownloadURL()
 	log.Printf("[ValkeyDownloader] Downloading from: %s", url)
 
@@ -248,6 +252,10 @@ func (v *ValkeyDownloader) createMockValkeyBinary(destPath string) error {
 }
 
 func (v *ValkeyDownloader) ValkeyExists(valkeyPath string) bool {
+	if runtime.GOOS == "darwin" {
+		return FindMacRedisServer(valkeyPath) != ""
+	}
+
 	var serverPath string
 	if runtime.GOOS == "windows" {
 		serverPath = filepath.Join(valkeyPath, "redis-server.exe")

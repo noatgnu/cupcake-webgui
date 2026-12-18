@@ -248,9 +248,16 @@ describe('WailsService', () => {
       expect(result).toBeNull();
     });
 
-    it('updateBackend should return null', async () => {
-      const result = await service.updateBackend('v1.0.0', true);
-      expect(result).toBeNull();
+    it('updateBackend should return without error', async () => {
+      await expectAsync(service.updateBackend('v1.0.0')).toBeResolved();
+    });
+
+    it('getBackendUpdateStatus should return null', async () => {
+      expect(await service.getBackendUpdateStatus()).toBeNull();
+    });
+
+    it('getBackendReleases should return an empty list', async () => {
+      expect(await service.getBackendReleases()).toEqual([]);
     });
 
     it('getCurrentBackendVersion should return unknown', async () => {

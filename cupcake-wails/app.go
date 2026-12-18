@@ -26,6 +26,7 @@ type App struct {
 	debugWindow           *application.WebviewWindow
 	superuserWindow       *application.WebviewWindow
 	passwordResetWindow   *application.WebviewWindow
+	backupUpdateWindow    *application.WebviewWindow
 	signInWindow          *application.WebviewWindow
 	appMenu               *application.Menu
 	db                    *services.DatabaseService
@@ -152,6 +153,11 @@ func (a *App) InitializeBackend() {
 	a.backendManager.SetStatusCallback(func(service, status, message string) {
 		a.sendBackendStatus(service, status, message)
 	})
+	a.backendManager.SetProgressCallback(func(progress services.CommandProgress) {
+		if a.wailsApp != nil {
+			a.wailsApp.Event.Emit("command:progress", progress)
+		}
+	})
 
 	a.userManager = services.NewUserManager(a.backendManager, a.userDataPath, a.isDev)
 
@@ -162,16 +168,14 @@ func (a *App) InitializeBackend() {
 
 	backendDownloaderForUpdater := services.NewBackendDownloader(func(progress models.DownloadProgress) {
 		if a.wailsApp != nil {
-			a.wailsApp.Event.Emit("download:progress", progress)
+			a.wailsApp.Event.Emit("backend-update:progress", progress)
 		}
 	})
-	a.backendUpdater = services.NewBackendUpdater(a.userDataPath, backendDownloaderForUpdater, a.backendManager, a.backupManager)
+	a.backendUpdater = services.NewBackendUpdater(a.userDataPath, backendDownloaderForUpdater, &appUpdateServices{app: a})
 	a.backendUpdater.SetLogCallback(func(message string, level string) {
 		a.sendBackendLog(fmt.Sprintf("updater: %s", message), level)
-	})
-	a.backendUpdater.SetProgressCallback(func(progress models.DownloadProgress) {
 		if a.wailsApp != nil {
-			a.wailsApp.Event.Emit("download:progress", progress)
+			a.wailsApp.Event.Emit("backend-update:log", models.LogMessage{Message: message, Type: level})
 		}
 	})
 
@@ -221,16 +225,28 @@ func (a *App) InitializeBackend() {
 
 func (a *App) startBackendServices(createNewVenv bool, pythonPath string) {
 	log.Println("[App.startBackendServices] Starting backend services...")
+	if err := a.bringUpBackend(createNewVenv, pythonPath); err != nil {
+		log.Printf("[App.startBackendServices] %v", err)
+		return
+	}
+	a.transitionToMainWindow()
+}
+
+func (a *App) startFailed(service, message string) error {
+	a.sendBackendStatus(service, "error", message)
+	return fmt.Errorf("%s: %s", service, message)
+}
+
+func (a *App) bringUpBackend(createNewVenv bool, pythonPath string) error {
+	a.backendReady = false
 
 	if pythonPath == "" {
-		a.sendBackendStatus("python", "error", "No Python selected")
-		return
+		return a.startFailed("python", "No Python selected")
 	}
 
 	resolvedPython, err := a.pythonManager.ResolvePython(pythonPath)
 	if err != nil {
-		a.sendBackendStatus("python", "error", fmt.Sprintf("Python installation failed: %v", err))
-		return
+		return a.startFailed("python", fmt.Sprintf("Python installation failed: %v", err))
 	}
 	pythonPath = resolvedPython
 
@@ -243,7 +259,7 @@ func (a *App) startBackendServices(createNewVenv bool, pythonPath string) {
 	backendDir := a.getBackendPath()
 	if _, err := os.Stat(backendDir); os.IsNotExist(err) {
 		a.sendBackendLog(fmt.Sprintf("Backend directory not found: %s", backendDir), "error")
-		return
+		return fmt.Errorf("backend directory not found: %s", backendDir)
 	}
 
 	a.sendBackendLog(fmt.Sprintf("Using backend directory: %s", backendDir), "info")
@@ -259,16 +275,14 @@ func (a *App) startBackendServices(createNewVenv bool, pythonPath string) {
 		a.sendBackendStatus("venv", "starting", "Creating virtual environment...")
 		venvPython, err := a.pythonManager.CreateVirtualEnvironment(pythonPath)
 		if err != nil {
-			a.sendBackendStatus("venv", "error", fmt.Sprintf("Virtual environment creation failed: %v", err))
-			return
+			return a.startFailed("venv", fmt.Sprintf("Virtual environment creation failed: %v", err))
 		}
 		a.venvPath = venvPython
 		a.sendBackendStatus("venv", "ready", "Virtual environment created")
 	} else {
 		venvPath := a.pythonManager.CheckVirtualEnvironment()
 		if venvPath == "" {
-			a.sendBackendStatus("venv", "error", "No existing virtual environment found")
-			return
+			return a.startFailed("venv", "No existing virtual environment found")
 		}
 		a.venvPath = venvPath
 		a.sendBackendStatus("venv", "ready", "Using existing virtual environment")
@@ -278,8 +292,7 @@ func (a *App) startBackendServices(createNewVenv bool, pythonPath string) {
 		a.sendBackendStatus("dependencies", "starting", "Installing Python dependencies...")
 		requirementsPath := filepath.Join(backendDir, "requirements.txt")
 		if err := a.pythonManager.InstallDependencies(a.venvPath, requirementsPath); err != nil {
-			a.sendBackendStatus("dependencies", "error", fmt.Sprintf("Dependency installation failed: %v", err))
-			return
+			return a.startFailed("dependencies", fmt.Sprintf("Dependency installation failed: %v", err))
 		}
 		a.sendBackendStatus("dependencies", "ready", "Dependencies installed")
 	} else {
@@ -307,31 +320,27 @@ func (a *App) startBackendServices(createNewVenv bool, pythonPath string) {
 		if services.IsRedisNotFoundError(err) {
 			a.sendBackendLog("Redis/Valkey not found, prompting for download...", "warning")
 			a.showValkeyDownloadDialog()
-			return
+			return err
 		}
-		a.sendBackendStatus("redis", "error", fmt.Sprintf("Redis error: %v", err))
-		return
+		return a.startFailed("redis", fmt.Sprintf("Redis error: %v", err))
 	}
 	a.sendBackendStatus("redis", "ready", "Redis server started")
 
 	a.sendBackendStatus("django", "starting", "Starting Django server...")
 	if err := a.backendManager.StartDjangoServer(backendDir, a.venvPath); err != nil {
-		a.sendBackendStatus("django", "error", fmt.Sprintf("Django error: %v", err))
-		return
+		return a.startFailed("django", fmt.Sprintf("Django error: %v", err))
 	}
 	a.sendBackendStatus("django", "ready", fmt.Sprintf("Server running on port %d", a.backendManager.GetBackendPort()))
 
 	a.sendBackendStatus("rq", "starting", "Starting RQ worker...")
 	if err := a.backendManager.StartRQWorker(backendDir, a.venvPath); err != nil {
-		a.sendBackendStatus("rq", "error", fmt.Sprintf("RQ worker error: %v", err))
-		return
+		return a.startFailed("rq", fmt.Sprintf("RQ worker error: %v", err))
 	}
 	a.sendBackendStatus("rq", "ready", "RQ worker started")
 
 	a.sendBackendLog("All services started successfully!", "success")
 	a.backendReady = true
-
-	a.transitionToMainWindow()
+	return nil
 }
 
 func (a *App) SetAppMenu(menu *application.Menu) {
@@ -900,24 +909,16 @@ func (a *App) RunLoadColumnTemplates(options models.LoadColumnTemplatesOptions) 
 	})
 }
 
-func (a *App) RunLoadOntologies(options models.LoadOntologiesOptions) error {
+func (a *App) runOntologyPlan(options models.LoadOntologiesOptions, everything bool) error {
 	if a.backendManager == nil {
 		return fmt.Errorf("backend manager not initialized")
 	}
+	plan, err := services.OntologyLoadPlan(options, everything)
+	if err != nil {
+		return err
+	}
 	backendDir := a.getBackendPath()
-
-	var args []string
-	if options.NoLimit {
-		args = append(args, "--no-limit")
-	} else if options.Limit > 0 {
-		args = append(args, fmt.Sprintf("--limit=%d", options.Limit))
-	}
-
-	for _, t := range options.Types {
-		args = append(args, fmt.Sprintf("--type=%s", t))
-	}
-
-	return a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_ontologies", args, func(output string, isError bool) {
+	outputCallback := func(output string, isError bool) {
 		msgType := "info"
 		if isError {
 			msgType = "error"
@@ -927,7 +928,21 @@ func (a *App) RunLoadOntologies(options models.LoadOntologiesOptions) error {
 			"output":  output,
 			"type":    msgType,
 		})
-	})
+	}
+	for _, step := range plan {
+		outputCallback(step.Label, false)
+		if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, step.Command, step.Args, outputCallback); err != nil {
+			return fmt.Errorf("%s failed: %w", step.Command, err)
+		}
+	}
+	if everything {
+		outputCallback("All ontologies loaded successfully!", false)
+	}
+	return nil
+}
+
+func (a *App) RunLoadOntologies(options models.LoadOntologiesOptions) error {
+	return a.runOntologyPlan(options, false)
 }
 
 func (a *App) RunLoadSpecies(options models.LoadSpeciesOptions) error {
@@ -1075,71 +1090,7 @@ func (a *App) RunLoadSubcellularLocation(options models.LoadSubcellularLocationO
 }
 
 func (a *App) RunLoadAllOntologies(options models.LoadOntologiesOptions) error {
-	if a.backendManager == nil {
-		return fmt.Errorf("backend manager not initialized")
-	}
-	backendDir := a.getBackendPath()
-
-	outputCallback := func(output string, isError bool) {
-		msgType := "info"
-		if isError {
-			msgType = "error"
-		}
-		a.wailsApp.Event.Emit("command:output", map[string]interface{}{
-			"command": "load-ontologies",
-			"output":  output,
-			"type":    msgType,
-		})
-	}
-
-	var args []string
-	if options.NoLimit {
-		args = append(args, "--no-limit")
-	} else if options.Limit > 0 {
-		args = append(args, fmt.Sprintf("--limit=%d", options.Limit))
-	}
-
-	for _, t := range options.Types {
-		args = append(args, fmt.Sprintf("--type=%s", t))
-	}
-
-	outputCallback("Loading OBO ontologies (MONDO, UBERON, NCBI, ChEBI, PSIMS, Cell)...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_ontologies", args, outputCallback); err != nil {
-		return fmt.Errorf("load_ontologies failed: %w", err)
-	}
-
-	outputCallback("Loading UniProt species...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_species", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_species failed: %w", err)
-	}
-
-	outputCallback("Loading UniProt tissue...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_tissue", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_tissue failed: %w", err)
-	}
-
-	outputCallback("Loading UniProt human disease...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_human_disease", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_human_disease failed: %w", err)
-	}
-
-	outputCallback("Loading UniProt subcellular location...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_subcellular_location", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_subcellular_location failed: %w", err)
-	}
-
-	outputCallback("Loading MS controlled vocabulary...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_ms_term", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_ms_term failed: %w", err)
-	}
-
-	outputCallback("Loading Unimod modifications...", false)
-	if err := a.backendManager.RunManagementCommand(backendDir, a.venvPath, "load_ms_mod", nil, outputCallback); err != nil {
-		return fmt.Errorf("load_ms_mod failed: %w", err)
-	}
-
-	outputCallback("All ontologies loaded successfully!", false)
-	return nil
+	return a.runOntologyPlan(options, true)
 }
 
 func (a *App) GetAvailableReleases() ([]models.ReleaseInfo, error) {
@@ -1359,6 +1310,19 @@ func (a *App) OpenSignInPanel() {
 	})
 
 	a.signInWindow.Show()
+}
+
+// OpenWindowNames lists the names of the app's open windows without touching the native windows.
+func (a *App) OpenWindowNames() []string {
+	if a.wailsApp == nil {
+		return nil
+	}
+	windows := a.wailsApp.Window.GetAll()
+	names := make([]string, 0, len(windows))
+	for _, window := range windows {
+		names = append(names, window.Name())
+	}
+	return names
 }
 
 func (a *App) CloseSignInWindow() {
@@ -1581,74 +1545,6 @@ func (a *App) SelectBackupDirectory() (string, error) {
 	}
 
 	return selectedDir, nil
-}
-
-func (a *App) CheckForBackendUpdates() (*models.UpdateInfo, error) {
-	if a.backendUpdater == nil {
-		return nil, fmt.Errorf("backend updater not initialized")
-	}
-
-	return a.backendUpdater.CheckForUpdates()
-}
-
-func (a *App) UpdateBackend(version string, createBackup bool) (*models.UpdateResult, error) {
-	if a.backendUpdater == nil {
-		return nil, fmt.Errorf("backend updater not initialized")
-	}
-
-	a.sendBackendLog(fmt.Sprintf("Starting backend update to version %s...", version), "info")
-
-	opts := services.UpdateOptions{
-		Version:      version,
-		CreateBackup: createBackup,
-	}
-
-	result, err := a.backendUpdater.Update(opts)
-	if err != nil {
-		a.sendBackendLog(fmt.Sprintf("Backend update failed: %v", err), "error")
-		return result, err
-	}
-
-	if result.Success {
-		a.sendBackendLog("Backend update completed successfully", "success")
-		if a.wailsApp != nil {
-			a.wailsApp.Event.Emit("backend:updated", map[string]interface{}{
-				"previousVersion": result.PreviousVersion,
-				"newVersion":      result.NewVersion,
-			})
-		}
-	}
-
-	return result, nil
-}
-
-func (a *App) GetCurrentBackendVersion() string {
-	if a.backendUpdater == nil {
-		return "unknown"
-	}
-
-	info, err := a.backendUpdater.CheckForUpdates()
-	if err != nil {
-		return "unknown"
-	}
-
-	return info.CurrentVersion
-}
-
-func (a *App) RollbackBackend() error {
-	if a.backendUpdater == nil {
-		return fmt.Errorf("backend updater not initialized")
-	}
-
-	a.sendBackendLog("Starting backend rollback...", "info")
-
-	if err := a.backendUpdater.Rollback(""); err != nil {
-		a.sendBackendLog(fmt.Sprintf("Rollback failed: %v", err), "error")
-		return err
-	}
-
-	a.sendBackendLog("Rollback completed successfully", "success")
-	return nil
 }
 
 func (a *App) ImportInitialDatabase() error {

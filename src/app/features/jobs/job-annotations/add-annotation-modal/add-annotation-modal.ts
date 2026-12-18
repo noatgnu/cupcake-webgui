@@ -7,6 +7,7 @@ import { MediaRecorderAnnotation } from '../../../protocols/media-recorder-annot
 import { InstrumentBookingAnnotation } from '../../../protocols/instrument-booking-annotation/instrument-booking-annotation';
 import { CalculatorAnnotation } from '../../../protocols/calculator-annotation/calculator-annotation';
 import { MolarityCalculatorAnnotation } from '../../../protocols/molarity-calculator-annotation/molarity-calculator-annotation';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'app-add-annotation-modal',
@@ -31,7 +32,8 @@ export class AddAnnotationModal {
   selectedFile = signal<File | null>(null);
   selectedAnnotationType = AnnotationType.Image;
   annotationText = '';
-  autoTranscribe = true;
+  readonly transcriptionAvailable = !environment.isWails;
+  autoTranscribe = this.transcriptionAvailable;
 
   readonly AnnotationType = AnnotationType;
 

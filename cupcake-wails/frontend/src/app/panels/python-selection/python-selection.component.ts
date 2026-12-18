@@ -2,11 +2,12 @@ import { Component, OnInit, signal, computed, inject, ChangeDetectionStrategy } 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { WailsService, PythonCandidate, ValidationResult } from '../../core/services/wails.service';
+import { DialogKeysDirective } from '../../core/dialog-keys.directive';
 
 @Component({
   selector: 'app-python-selection',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogKeysDirective],
   templateUrl: './python-selection.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './python-selection.component.scss'

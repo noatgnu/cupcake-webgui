@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ManagementComponent } from './management.component';
-import { WailsService, NumberedCommandOutput, SyncSchemasOptions, LoadColumnTemplatesOptions, LoadOntologiesOptions, BackupInfo } from '../../core/services/wails.service';
+import { WailsService, NumberedCommandOutput, SyncSchemasOptions, LoadColumnTemplatesOptions, LoadOntologiesOptions, CommandProgress } from '../../core/services/wails.service';
 import { signal, WritableSignal } from '@angular/core';
 
 describe('ManagementComponent', () => {
@@ -8,6 +8,7 @@ describe('ManagementComponent', () => {
   let fixture: ComponentFixture<ManagementComponent>;
   let mockWailsService: jasmine.SpyObj<WailsService>;
   let commandOutputSignal: WritableSignal<NumberedCommandOutput[]>;
+  let progressSignal: WritableSignal<Record<string, CommandProgress>>;
 
   const mockOntologyCounts = {
     psims: 100,
@@ -17,15 +18,12 @@ describe('ManagementComponent', () => {
     total: 1000
   };
 
-  const mockBackups: BackupInfo[] = [
-    { name: 'default-db-2024-01-01.sqlite3.gz', path: '/backups/default-db-2024-01-01.sqlite3.gz', size: 1024000, createdAt: '2024-01-01T12:00:00Z', type: 'database' },
-    { name: 'media-2024-01-01.tar.gz', path: '/backups/media-2024-01-01.tar.gz', size: 2048000, createdAt: '2024-01-01T12:00:00Z', type: 'media' }
-  ];
-
   beforeEach(async () => {
     commandOutputSignal = signal<NumberedCommandOutput[]>([]);
+    progressSignal = signal<Record<string, CommandProgress>>({});
 
     mockWailsService = jasmine.createSpyObj('WailsService', [
+      'getBackendPort',
       'getSchemaCount',
       'getColumnTemplateCount',
       'getOntologyCounts',
@@ -33,32 +31,22 @@ describe('ManagementComponent', () => {
       'runLoadColumnTemplates',
       'runLoadAllOntologies',
       'logToFile',
-      'listBackups',
-      'createDatabaseBackup',
-      'createMediaBackup',
-      'restoreDatabase',
-      'restoreMedia',
-      'deleteBackup',
-      'openBackupFolder',
-      'importInitialDatabase'
+      'openBackupUpdatePanel',
+      'importInitialDatabase',
+      'clearCommandProgress'
     ], {
       commandOutputs: commandOutputSignal.asReadonly(),
+      commandProgress: progressSignal.asReadonly(),
       isWails: false
     });
 
+    mockWailsService.getBackendPort.and.resolveTo(8123);
     mockWailsService.getSchemaCount.and.resolveTo(10);
     mockWailsService.getColumnTemplateCount.and.resolveTo(50);
     mockWailsService.getOntologyCounts.and.resolveTo(mockOntologyCounts);
     mockWailsService.runSyncSchemas.and.resolveTo();
     mockWailsService.runLoadColumnTemplates.and.resolveTo();
     mockWailsService.runLoadAllOntologies.and.resolveTo();
-    mockWailsService.listBackups.and.resolveTo(mockBackups);
-    mockWailsService.createDatabaseBackup.and.resolveTo();
-    mockWailsService.createMediaBackup.and.resolveTo();
-    mockWailsService.restoreDatabase.and.resolveTo();
-    mockWailsService.restoreMedia.and.resolveTo();
-    mockWailsService.deleteBackup.and.resolveTo();
-    mockWailsService.openBackupFolder.and.resolveTo();
     mockWailsService.importInitialDatabase.and.resolveTo();
 
     await TestBed.configureTestingModule({
@@ -76,8 +64,8 @@ describe('ManagementComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should have eight commands', () => {
-    expect(component.commands().length).toBe(8);
+  it('should have four commands', () => {
+    expect(component.commands().length).toBe(4);
   });
 
   it('should have sync-schemas command', () => {
@@ -96,30 +84,6 @@ describe('ManagementComponent', () => {
     expect(cmd).toBeTruthy();
   });
 
-  it('should have backup-database command', () => {
-    const cmd = component.commands().find(c => c.name === 'backup-database');
-    expect(cmd).toBeTruthy();
-    expect(cmd?.displayName).toBe('Database Backup');
-  });
-
-  it('should have backup-media command', () => {
-    const cmd = component.commands().find(c => c.name === 'backup-media');
-    expect(cmd).toBeTruthy();
-    expect(cmd?.displayName).toBe('Media Backup');
-  });
-
-  it('should have restore-database command', () => {
-    const cmd = component.commands().find(c => c.name === 'restore-database');
-    expect(cmd).toBeTruthy();
-    expect(cmd?.displayName).toBe('Restore Database');
-  });
-
-  it('should have restore-media command', () => {
-    const cmd = component.commands().find(c => c.name === 'restore-media');
-    expect(cmd).toBeTruthy();
-    expect(cmd?.displayName).toBe('Restore Media');
-  });
-
   it('should have import-initial-database command', () => {
     const cmd = component.commands().find(c => c.name === 'import-initial-database');
     expect(cmd).toBeTruthy();
@@ -130,7 +94,61 @@ describe('ManagementComponent', () => {
     expect(component.outputLines().length).toBe(0);
   });
 
+  describe('command progress', () => {
+    it('shows a bar with the percentage while an ontology loader runs', () => {
+      component.commands.update(cmds => cmds.map(cmd => cmd.name === 'load-ontologies' ? { ...cmd, running: true } : cmd));
+      progressSignal.set({ load_tissue: { command: 'load_tissue', text: 'Loading tissues:  37%|███▋      | 370/1000 [00:10<00:20]', percent: 37 } });
+      fixture.detectChanges();
+      const bar = fixture.nativeElement.querySelector('.command-progress progress') as HTMLProgressElement;
+      expect(bar.value).toBe(37);
+      expect(fixture.nativeElement.querySelector('.progress-text').textContent.trim()).toBe('Loading tissues: 37% 370/1000 [00:10<00:20]');
+    });
+
+    it('shows a moving bar when the command reports no percentage', () => {
+      component.commands.update(cmds => cmds.map(cmd => cmd.name === 'import-initial-database' ? { ...cmd, running: true } : cmd));
+      progressSignal.set({ migrate: { command: 'migrate', text: 'Applying migrations', percent: -1 } });
+      fixture.detectChanges();
+      const bar = fixture.nativeElement.querySelector('.command-progress progress') as HTMLProgressElement;
+      expect(bar.hasAttribute('value')).toBe(false);
+    });
+
+    it('ignores progress from a command that belongs to another row', () => {
+      component.commands.update(cmds => cmds.map(cmd => cmd.name === 'sync-schemas' ? { ...cmd, running: true } : cmd));
+      progressSignal.set({ migrate: { command: 'migrate', text: 'Applying migrations', percent: -1 } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.command-progress')).toBeNull();
+    });
+
+    it('clears old progress when a command starts', async () => {
+      mockWailsService.runSyncSchemas.and.resolveTo();
+      await component.runCommand('sync-schemas');
+      expect(mockWailsService.clearCommandProgress).toHaveBeenCalledWith(['sync_schemas']);
+    });
+  });
+
+  describe('ontology source', () => {
+    it('imports from the prebuilt snapshot by default', async () => {
+      mockWailsService.runLoadAllOntologies.and.resolveTo();
+      await component.runCommand('load-ontologies');
+      expect(mockWailsService.runLoadAllOntologies).toHaveBeenCalledWith(jasmine.objectContaining({ source: 'snapshot' }));
+    });
+
+    it('turns off the term limit options while the snapshot is chosen', () => {
+      expect(component.usesSnapshot('load-ontologies', 'limit')).toBe(true);
+      component.setOptionValue('load-ontologies', 'source', 'sources');
+      expect(component.usesSnapshot('load-ontologies', 'limit')).toBe(false);
+      expect(component.usesSnapshot('load-ontologies', 'types')).toBe(false);
+    });
+  });
+
   describe('ngOnInit', () => {
+    it('shows the port the backend listens on', async () => {
+      await component.ngOnInit();
+      fixture.detectChanges();
+      expect(component.backendPort()).toBe(8123);
+      expect(fixture.nativeElement.querySelector('.status-text').textContent).toContain('8123');
+    });
+
     it('should refresh stats on init', async () => {
       await component.ngOnInit();
       expect(mockWailsService.getSchemaCount).toHaveBeenCalled();
@@ -287,35 +305,22 @@ describe('ManagementComponent', () => {
     });
   });
 
-  describe('backup functionality', () => {
+  describe('pre-built database and backups', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await component.ngOnInit();
     });
 
-    it('should load backups on init', async () => {
-      expect(mockWailsService.listBackups).toHaveBeenCalled();
-      expect(component.backups().length).toBe(2);
+    it('no longer lists backup or restore commands', () => {
+      const names = component.commands().map(c => c.name);
+      for (const name of ['backup-database', 'backup-media', 'restore-database', 'restore-media']) {
+        expect(names).not.toContain(name);
+      }
     });
 
-    it('should run backup-database command', async () => {
-      await component.runCommand('backup-database');
-      expect(mockWailsService.createDatabaseBackup).toHaveBeenCalled();
-    });
-
-    it('should run backup-media command', async () => {
-      await component.runCommand('backup-media');
-      expect(mockWailsService.createMediaBackup).toHaveBeenCalled();
-    });
-
-    it('should run restore-database command', async () => {
-      await component.runCommand('restore-database');
-      expect(mockWailsService.restoreDatabase).toHaveBeenCalled();
-    });
-
-    it('should run restore-media command', async () => {
-      await component.runCommand('restore-media');
-      expect(mockWailsService.restoreMedia).toHaveBeenCalled();
+    it('opens the Backup and Update window from the header', () => {
+      fixture.nativeElement.querySelector('#openBackupUpdate').click();
+      expect(mockWailsService.openBackupUpdatePanel).toHaveBeenCalled();
     });
 
     it('should run import-initial-database command', async () => {
@@ -331,60 +336,9 @@ describe('ManagementComponent', () => {
     });
 
     it('should refresh stats after import-initial-database', async () => {
-      mockWailsService.listBackups.calls.reset();
+      mockWailsService.getSchemaCount.calls.reset();
       await component.runCommand('import-initial-database');
-      expect(mockWailsService.listBackups).toHaveBeenCalled();
-    });
-
-    it('should delete backup', async () => {
-      const backup = mockBackups[0];
-      await component.deleteBackup(backup);
-      expect(mockWailsService.deleteBackup).toHaveBeenCalledWith(backup.path);
-    });
-
-    it('should open backup folder', async () => {
-      await component.openBackupFolder();
-      expect(mockWailsService.openBackupFolder).toHaveBeenCalled();
-    });
-
-    it('should format bytes correctly', () => {
-      expect(component.formatBytes(0)).toBe('0 B');
-      expect(component.formatBytes(1024)).toBe('1 KB');
-      expect(component.formatBytes(1048576)).toBe('1 MB');
-      expect(component.formatBytes(1073741824)).toBe('1 GB');
-    });
-
-    it('should update backup counts in commands', async () => {
-      const dbBackupCmd = component.commands().find(c => c.name === 'backup-database');
-      const mediaBackupCmd = component.commands().find(c => c.name === 'backup-media');
-      expect(dbBackupCmd?.count).toBe(1);
-      expect(mediaBackupCmd?.count).toBe(1);
-    });
-
-    it('should handle backup command error', async () => {
-      mockWailsService.createDatabaseBackup.and.rejectWith(new Error('Backup failed'));
-      await component.runCommand('backup-database');
-      const lines = component.outputLines();
-      expect(lines.some(l => l.type === 'error')).toBeTrue();
-    });
-
-    it('should handle delete backup error', async () => {
-      mockWailsService.deleteBackup.and.rejectWith(new Error('Delete failed'));
-      await component.deleteBackup(mockBackups[0]);
-      const lines = component.outputLines();
-      expect(lines.some(l => l.type === 'error' && l.text.includes('Failed to delete'))).toBeTrue();
-    });
-
-    it('should refresh stats after backup command', async () => {
-      mockWailsService.listBackups.calls.reset();
-      await component.runCommand('backup-database');
-      expect(mockWailsService.listBackups).toHaveBeenCalled();
-    });
-
-    it('should refresh stats after delete backup', async () => {
-      mockWailsService.listBackups.calls.reset();
-      await component.deleteBackup(mockBackups[0]);
-      expect(mockWailsService.listBackups).toHaveBeenCalled();
+      expect(mockWailsService.getSchemaCount).toHaveBeenCalled();
     });
   });
 });

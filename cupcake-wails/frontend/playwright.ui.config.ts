@@ -14,5 +14,8 @@ export default defineConfig({
     { name: 'native-setup', testMatch: /native-setup\.spec\.ts/ },
     { name: 'workflows', testMatch: /job-workflows\.spec\.ts/, dependencies: ['portable-setup'] },
     { name: 'desktop-sign-in', testMatch: /desktop-sign-in\.spec\.ts/ },
+    { name: 'features-setup', testMatch: /features\/app\.setup\.ts/, teardown: 'features-teardown' },
+    { name: 'features-teardown', testMatch: /features\/app\.teardown\.ts/ },
+    { name: 'features', testMatch: /features\/.*\.spec\.ts/, dependencies: ['features-setup'] },
   ],
 });

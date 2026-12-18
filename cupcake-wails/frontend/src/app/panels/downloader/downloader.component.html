@@ -1,12 +1,4 @@
-<div class="downloader-layout">
-  <header class="panel-header">
-    <h1 class="title">{{ title() }}</h1>
-    <div class="spacer"></div>
-    <button class="btn-close" (click)="close()" title="Close">
-      <i class="bi bi-x-lg"></i>
-    </button>
-  </header>
-
+<div class="downloader-layout" appDialogKeys (dismiss)="downloading() || close()">
   <main class="panel-main">
     @if (downloadType === 'valkey' && !downloading() && !success() && !error()) {
       <section class="valkey-section">

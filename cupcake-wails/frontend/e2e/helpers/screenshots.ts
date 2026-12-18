@@ -39,7 +39,7 @@ export async function screenshot(page: Page, lineup: string, name: string, capti
 }
 
 /**
- * Save a window of the running app, found by its title on X display, for the documentation when
+ * Save a window of the running app, found by its title on the X display or, on macOS, on screen, for the documentation when
  * CUPCAKE_SCREENSHOTS_DIR is set.
  */
 export function captureWindow(display: number, title: string, lineup: string, name: string, caption: string): void {
@@ -50,8 +50,30 @@ export function captureWindow(display: number, title: string, lineup: string, na
   const file = `${lineup}/${name}.png`;
   const path = join(directory, file);
   mkdirSync(dirname(path), { recursive: true });
-  execFileSync('import', ['-display', `:${display}`, '-window', title, path]);
+  if (process.platform === 'darwin') {
+    execFileSync('screencapture', ['-x', '-o', '-l', macWindowId(title), path]);
+  } else {
+    execFileSync('import', ['-display', `:${display}`, '-window', title, path]);
+  }
   recordScreenshot(directory, { name, lineup, file, caption });
+}
+
+const MAC_WINDOW_SCRIPT = `
+ObjC.import('CoreGraphics');
+function run(argv) {
+  const options = $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements;
+  const windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(options, $.kCGNullWindowID)));
+  const match = windows.find(w => String(w.kCGWindowOwnerName).startsWith('cupcake') && w.kCGWindowName === argv[0]);
+  return match ? String(match.kCGWindowNumber) : '';
+}`;
+
+/** The macOS window number of the app's on-screen window with this title. */
+function macWindowId(title: string): string {
+  const id = execFileSync('osascript', ['-l', 'JavaScript', '-e', MAC_WINDOW_SCRIPT, title]).toString().trim();
+  if (!id) {
+    throw new Error(`No on-screen app window titled "${title}"`);
+  }
+  return id;
 }
 
 function recordScreenshot(directory: string, shot: Shot): void {

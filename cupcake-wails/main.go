@@ -234,6 +234,9 @@ func createApplicationMenu(app *App) *application.Menu {
 	managementMenu.Add("Backend Setup").OnClick(func(ctx *application.Context) {
 		app.OpenBackendSetupPanel()
 	})
+	managementMenu.Add("Backup and Update").OnClick(func(ctx *application.Context) {
+		app.OpenBackupUpdatePanel()
+	})
 	managementMenu.Add("Reset Password").OnClick(func(ctx *application.Context) {
 		app.OpenPasswordResetPanel()
 	})

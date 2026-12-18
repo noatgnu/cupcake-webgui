@@ -2,11 +2,12 @@ import { Component, signal, inject, OnInit, ChangeDetectionStrategy } from '@ang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { WailsService } from '../../core/services/wails.service';
+import { DialogKeysDirective } from '../../core/dialog-keys.directive';
 
 @Component({
   selector: 'app-password-reset',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogKeysDirective],
   templateUrl: './password-reset.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './password-reset.scss'

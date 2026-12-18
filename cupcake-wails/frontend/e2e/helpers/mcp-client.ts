@@ -72,12 +72,18 @@ export async function windows(): Promise<McpWindow[]> {
   return callTool('windows_list');
 }
 
+/** The names of the app's open windows, read without touching native windows that may be closing. */
+export async function windowNames(): Promise<string[]> {
+  return (await callBoundMethod('main.App.OpenWindowNames')) ?? [];
+}
+
 export async function waitForWindow(name: string, timeoutMs = 30000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
-      const found = (await windows()).find(w => w.name === name);
-      if (found?.visible) return true;
+      if ((await windowNames()).includes(name) && (await evaluate('return document.readyState;', name)) === 'complete') {
+        return true;
+      }
     } catch {
       await sleep(1000);
       continue;
@@ -90,8 +96,7 @@ export async function waitForWindow(name: string, timeoutMs = 30000): Promise<bo
 export async function waitForWindowClosed(name: string, timeoutMs = 30000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const found = (await windows()).find(w => w.name === name);
-    if (!found) return true;
+    if (!(await windowNames()).includes(name)) return true;
     await sleep(1000);
   }
   return false;
@@ -213,7 +218,19 @@ export async function waitForElement(selector: string, timeoutMs = 15000, window
 }
 
 export async function callBoundMethod(name: string, ...args: any[]): Promise<any> {
-  return callTool('call_bound_method', { name, args });
+  return callBoundMethodIn(undefined, name, ...args);
+}
+
+export async function callBoundMethodIn(window: string | undefined, name: string, ...args: any[]): Promise<any> {
+  const answer = await evaluate(
+    `const app = Object.assign({}, window._wails);
+     const runtime = await import('/wails/runtime.js');
+     Object.assign(window._wails, app);
+     const result = await runtime.Call.ByName(${JSON.stringify(name)}, ...${JSON.stringify(args)});
+     return { value: result === undefined ? null : result };`,
+    window,
+  );
+  return answer.value;
 }
 
 export async function waitFor(

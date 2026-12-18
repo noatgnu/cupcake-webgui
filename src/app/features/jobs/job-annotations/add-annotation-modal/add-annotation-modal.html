@@ -105,7 +105,7 @@
         placeholder="Add notes or description for this annotation"></textarea>
     </div>
 
-    @if (hasAudio()) {
+    @if (hasAudio() && transcriptionAvailable) {
       <div class="mb-3">
         <div class="card bg-light">
           <div class="card-body">
@@ -161,7 +161,7 @@
         placeholder="Add notes or description for this recording"></textarea>
     </div>
 
-    @if (hasAudio()) {
+    @if (hasAudio() && transcriptionAvailable) {
       <div class="mb-3">
         <div class="card bg-light">
           <div class="card-body">

@@ -67,6 +67,12 @@ export interface NumberedCommandOutput extends CommandOutput {
   sequence: number;
 }
 
+export interface CommandProgress {
+  command: string;
+  text: string;
+  percent: number;
+}
+
 const COMMAND_OUTPUT_KEPT = 1000;
 
 export interface SyncSchemasOptions {
@@ -81,6 +87,7 @@ export interface LoadOntologiesOptions {
   noLimit?: boolean;
   limit?: number;
   types?: string[];
+  source?: 'snapshot' | 'sources';
 }
 
 export interface BackupInfo {
@@ -107,6 +114,27 @@ export interface UpdateResult {
   previousVersion: string;
   newVersion: string;
   backupCreated: boolean;
+  rolledBack: boolean;
+}
+
+export interface UpdateBackup {
+  database: string;
+  media: string;
+}
+
+export interface UpdateRecord {
+  previousVersion: string;
+  newVersion: string;
+  backup: UpdateBackup;
+  updatedAt: string;
+}
+
+export interface BackendUpdateStatus {
+  currentVersion: string;
+  portable: boolean;
+  busy: boolean;
+  lastUpdate: UpdateRecord | null;
+  canRollBack: boolean;
 }
 
 type EventCallback = (event: { name: string; data: unknown }) => void;
@@ -140,7 +168,14 @@ export class WailsService {
   private _commandOutputs = signal<NumberedCommandOutput[]>([]);
   readonly commandOutputs: Signal<NumberedCommandOutput[]> = this._commandOutputs.asReadonly();
 
+  private _commandProgress = signal<Record<string, CommandProgress>>({});
+  readonly commandProgress: Signal<Record<string, CommandProgress>> = this._commandProgress.asReadonly();
+
   private _showPythonSelection = signal<boolean>(false);
+
+  clearCommandProgress(commands: string[]): void {
+    this._commandProgress.update(current => Object.fromEntries(Object.entries(current).filter(([command]) => !commands.includes(command))));
+  }
   readonly showPythonSelection: Signal<boolean> = this._showPythonSelection.asReadonly();
 
   private _showBackendDownload = signal<boolean>(false);
@@ -151,6 +186,18 @@ export class WailsService {
 
   private _showSuperuserCreation = signal<boolean>(false);
   readonly showSuperuserCreation: Signal<boolean> = this._showSuperuserCreation.asReadonly();
+
+  private _updateLog = signal<LogMessage[]>([]);
+  readonly updateLog: Signal<LogMessage[]> = this._updateLog.asReadonly();
+
+  private _updateProgress = signal<DownloadProgress | null>(null);
+  readonly updateProgress: Signal<DownloadProgress | null> = this._updateProgress.asReadonly();
+
+  private _updateStatus = signal<BackendUpdateStatus | null>(null);
+  readonly updateStatus: Signal<BackendUpdateStatus | null> = this._updateStatus.asReadonly();
+
+  private _updateFinished = signal<UpdateResult | null>(null);
+  readonly updateFinished: Signal<UpdateResult | null> = this._updateFinished.asReadonly();
 
   private _logs = signal<LogMessage[]>([]);
   readonly logs: Signal<LogMessage[]> = this._logs.asReadonly();
@@ -214,6 +261,42 @@ export class WailsService {
         this._commandOutput.set(output);
         const numbered = { ...output, sequence: ++this.commandSequence };
         this._commandOutputs.update(outputs => [...outputs.slice(1 - COMMAND_OUTPUT_KEPT), numbered]);
+      }
+    });
+
+    this.onEvent('command:progress', (event) => {
+      const progress = event.data as unknown as CommandProgress;
+      if (progress?.command) {
+        this._commandProgress.update(current => ({ ...current, [progress.command]: progress }));
+      }
+    });
+
+    this.onEvent('backend-update:log', (event) => {
+      const log = event.data as unknown as LogMessage;
+      if (log) {
+        this._updateLog.update(lines => [...lines.slice(-499), log]);
+      }
+    });
+
+    this.onEvent('backend-update:progress', (event) => {
+      const progress = event.data as unknown as DownloadProgress;
+      if (progress) {
+        this._updateProgress.set(progress);
+      }
+    });
+
+    this.onEvent('backend-update:status', (event) => {
+      const status = event.data as unknown as BackendUpdateStatus;
+      if (status) {
+        this._updateStatus.set(status);
+      }
+    });
+
+    this.onEvent('backend-update:finished', (event) => {
+      const result = event.data as unknown as UpdateResult;
+      if (result) {
+        this._updateProgress.set(null);
+        this._updateFinished.set(result);
       }
     });
 
@@ -348,7 +431,8 @@ export class WailsService {
     return App.RunLoadOntologies({
       noLimit: options.noLimit ?? true,
       limit: options.limit ?? 0,
-      types: options.types ?? []
+      types: options.types ?? [],
+      source: options.source ?? 'sources'
     });
   }
 
@@ -357,7 +441,8 @@ export class WailsService {
     return App.RunLoadAllOntologies({
       noLimit: options.noLimit ?? true,
       limit: options.limit ?? 0,
-      types: options.types ?? []
+      types: options.types ?? [],
+      source: options.source ?? 'sources'
     });
   }
 
@@ -535,9 +620,28 @@ export class WailsService {
     return App.CheckForBackendUpdates();
   }
 
-  async updateBackend(version: string, createBackup: boolean): Promise<UpdateResult | null> {
+  async getBackendReleases(): Promise<ReleaseInfo[]> {
+    if (!this.isWails) return [];
+    return (await App.GetBackendReleases()) ?? [];
+  }
+
+  async getBackendUpdateStatus(): Promise<BackendUpdateStatus | null> {
     if (!this.isWails) return null;
-    return App.UpdateBackend(version, createBackup);
+    const status = (await App.GetBackendUpdateStatus()) as unknown as BackendUpdateStatus;
+    this._updateStatus.set(status);
+    return status;
+  }
+
+  clearUpdateActivity(): void {
+    this._updateLog.set([]);
+    this._updateProgress.set(null);
+    this._updateFinished.set(null);
+  }
+
+  async updateBackend(version: string): Promise<void> {
+    if (!this.isWails) return;
+    this.clearUpdateActivity();
+    return App.UpdateBackend(version);
   }
 
   async getCurrentBackendVersion(): Promise<string> {
@@ -547,7 +651,23 @@ export class WailsService {
 
   async rollbackBackend(): Promise<void> {
     if (!this.isWails) return;
+    this.clearUpdateActivity();
     return App.RollbackBackend();
+  }
+
+  async restoreBackup(backupPath: string): Promise<void> {
+    if (!this.isWails) return;
+    return App.RestoreBackup(backupPath);
+  }
+
+  async openBackupUpdatePanel(): Promise<void> {
+    if (!this.isWails) return;
+    return App.OpenBackupUpdatePanel();
+  }
+
+  async closeBackupUpdatePanel(): Promise<void> {
+    if (!this.isWails) return;
+    return App.CloseBackupUpdateWindow();
   }
 
   async importInitialDatabase(): Promise<void> {

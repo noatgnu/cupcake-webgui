@@ -53,6 +53,10 @@ func NewBackupManager(userDataPath string, backendManager *BackendManager, db *D
 		}
 	}
 
+	if backendManager != nil {
+		backendManager.SetBackupDir(backupDir)
+	}
+
 	return &BackupManager{
 		userDataPath:   userDataPath,
 		backupDir:      backupDir,
@@ -91,6 +95,9 @@ func (b *BackupManager) SetBackupDir(dir string) error {
 	}
 
 	b.backupDir = dir
+	if b.backendManager != nil {
+		b.backendManager.SetBackupDir(dir)
+	}
 
 	if b.db != nil {
 		if err := b.db.SetConfig("backup_directory", dir); err != nil {
@@ -152,16 +159,19 @@ func (b *BackupManager) RestoreDatabase(backendDir, pythonPath string, outputCal
 		b.log(fmt.Sprintf("No database backup found: %v", err), "error")
 		return fmt.Errorf("no database backup found: %w", err)
 	}
+	return b.RestoreDatabaseFrom(backendDir, pythonPath, latestBackup, outputCallback)
+}
 
-	b.log(fmt.Sprintf("Restoring from: %s", latestBackup), "info")
-	var args []string
-	if strings.HasSuffix(latestBackup, ".gz") {
-		args = []string{"--noinput", "--uncompress", "--input-filename", latestBackup}
-	} else {
-		args = []string{"--noinput", "--input-filename", latestBackup}
+func (b *BackupManager) RestoreDatabaseFrom(backendDir, pythonPath, backupPath string, outputCallback func(string, bool)) error {
+	if _, err := os.Stat(backupPath); err != nil {
+		return fmt.Errorf("database backup %s is missing: %w", filepath.Base(backupPath), err)
 	}
-	err = b.backendManager.RunManagementCommand(backendDir, pythonPath, "dbrestore", args, outputCallback)
-	if err != nil {
+	b.log(fmt.Sprintf("Restoring from: %s", backupPath), "info")
+	args := []string{"--noinput", "--input-path", backupPath}
+	if strings.HasSuffix(backupPath, ".gz") {
+		args = append(args, "--uncompress")
+	}
+	if err := b.backendManager.RunManagementCommand(backendDir, pythonPath, "dbrestore", args, outputCallback); err != nil {
 		b.log(fmt.Sprintf("Database restore failed: %v", err), "error")
 		return fmt.Errorf("database restore failed: %w", err)
 	}
@@ -178,22 +188,29 @@ func (b *BackupManager) RestoreMedia(backendDir, pythonPath string, outputCallba
 		b.log(fmt.Sprintf("No media backup found: %v", err), "error")
 		return fmt.Errorf("no media backup found: %w", err)
 	}
+	return b.RestoreMediaFrom(backendDir, pythonPath, latestBackup, outputCallback)
+}
 
-	b.log(fmt.Sprintf("Restoring from: %s", latestBackup), "info")
-	var args []string
-	if strings.HasSuffix(latestBackup, ".gz") {
-		args = []string{"--noinput", "--uncompress", "--input-filename", latestBackup}
-	} else {
-		args = []string{"--noinput", "--input-filename", latestBackup}
+func (b *BackupManager) RestoreMediaFrom(backendDir, pythonPath, backupPath string, outputCallback func(string, bool)) error {
+	if _, err := os.Stat(backupPath); err != nil {
+		return fmt.Errorf("media backup %s is missing: %w", filepath.Base(backupPath), err)
 	}
-	err = b.backendManager.RunManagementCommand(backendDir, pythonPath, "mediarestore", args, outputCallback)
-	if err != nil {
+	b.log(fmt.Sprintf("Restoring from: %s", backupPath), "info")
+	args := []string{"--noinput", "--input-path", backupPath}
+	if strings.HasSuffix(backupPath, ".gz") {
+		args = append(args, "--uncompress")
+	}
+	if err := b.backendManager.RunManagementCommand(backendDir, pythonPath, "mediarestore", args, outputCallback); err != nil {
 		b.log(fmt.Sprintf("Media restore failed: %v", err), "error")
 		return fmt.Errorf("media restore failed: %w", err)
 	}
 
 	b.log("Media restored successfully", "success")
 	return nil
+}
+
+func (b *BackupManager) LatestBackup(backupType string) (string, error) {
+	return b.findLatestBackup(backupType)
 }
 
 func (b *BackupManager) findLatestBackup(backupType string) (string, error) {
@@ -234,6 +251,9 @@ func (b *BackupManager) ListBackups() ([]BackupInfo, error) {
 
 		backupType := "unknown"
 		name := entry.Name()
+		if strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".metadata") {
+			continue
+		}
 
 		if strings.HasPrefix(name, "default-") || strings.HasSuffix(name, ".psql") || strings.HasSuffix(name, ".psql.gz") || strings.HasSuffix(name, ".sqlite3") || strings.HasSuffix(name, ".sqlite3.gz") || strings.HasSuffix(name, ".dump") || strings.HasSuffix(name, ".dump.gz") {
 			backupType = "database"
@@ -302,6 +322,9 @@ func (b *BackupManager) DeleteBackup(backupPath string) error {
 
 	if err := os.Remove(backupPath); err != nil {
 		return fmt.Errorf("failed to delete backup: %w", err)
+	}
+	if err := os.Remove(backupPath + ".metadata"); err != nil && !os.IsNotExist(err) {
+		b.log(fmt.Sprintf("Could not delete %s.metadata: %v", filepath.Base(backupPath), err), "warning")
 	}
 
 	b.log(fmt.Sprintf("Deleted backup: %s", filepath.Base(backupPath)), "success")

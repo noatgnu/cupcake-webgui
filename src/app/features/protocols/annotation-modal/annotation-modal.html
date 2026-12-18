@@ -108,7 +108,7 @@
         placeholder="Add notes or description for this annotation"></textarea>
     </div>
 
-    @if (hasAudio()) {
+    @if (hasAudio() && transcriptionAvailable) {
       <div class="mb-3">
         <div class="form-check">
           <input

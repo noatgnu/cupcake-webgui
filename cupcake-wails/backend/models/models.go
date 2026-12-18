@@ -125,6 +125,7 @@ type LoadOntologiesOptions struct {
 	NoLimit bool     `json:"noLimit"`
 	Limit   int      `json:"limit"`
 	Types   []string `json:"types"`
+	Source  string   `json:"source"`
 }
 
 type LoadSpeciesOptions struct {
@@ -175,6 +176,27 @@ type UpdateResult struct {
 	PreviousVersion string `json:"previousVersion"`
 	NewVersion      string `json:"newVersion"`
 	BackupCreated   bool   `json:"backupCreated"`
+	RolledBack      bool   `json:"rolledBack"`
+}
+
+type UpdateBackup struct {
+	Database string `json:"database"`
+	Media    string `json:"media"`
+}
+
+type UpdateRecord struct {
+	PreviousVersion string       `json:"previousVersion"`
+	NewVersion      string       `json:"newVersion"`
+	Backup          UpdateBackup `json:"backup"`
+	UpdatedAt       string       `json:"updatedAt"`
+}
+
+type BackendUpdateStatus struct {
+	CurrentVersion string        `json:"currentVersion"`
+	Portable       bool          `json:"portable"`
+	Busy           bool          `json:"busy"`
+	LastUpdate     *UpdateRecord `json:"lastUpdate"`
+	CanRollBack    bool          `json:"canRollBack"`
 }
 
 type SignInMode string

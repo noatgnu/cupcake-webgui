@@ -13,24 +13,28 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
+	"sync"
 	"time"
 
 	"github.com/noatgnu/cupcake-webgui/cupcake-wails/backend/models"
 )
 
 type BackendManager struct {
-	userDataPath   string
-	isDev          bool
-	redisManager   *RedisManager
-	backendPort    int
-	djangoProcess  *os.Process
-	rqProcess      *os.Process
-	logCallback    func(message string, msgType string)
-	statusCallback func(service, status, message string)
-	tracker        *ProcessTracker
-	launcherSecret string
-	signIn         models.SignInSettings
+	userDataPath     string
+	isDev            bool
+	redisManager     *RedisManager
+	backendPort      int
+	processMu        sync.Mutex
+	djangoProcess    *childProcess
+	rqProcess        *childProcess
+	logCallback      func(message string, msgType string)
+	statusCallback   func(service, status, message string)
+	progressCallback func(progress CommandProgress)
+	tracker          *ProcessTracker
+	launcherSecret   string
+	signIn           models.SignInSettings
+	backupDirMu      sync.Mutex
+	backupDir        string
 }
 
 func NewBackendManager(userDataPath string, isDev bool, redisManager *RedisManager) *BackendManager {
@@ -77,6 +81,59 @@ func (b *BackendManager) untrack(process *os.Process) {
 	if b.tracker != nil {
 		b.tracker.UntrackProcess(process.Pid)
 	}
+}
+
+func (b *BackendManager) django() *childProcess {
+	b.processMu.Lock()
+	defer b.processMu.Unlock()
+	return b.djangoProcess
+}
+
+func (b *BackendManager) rqWorker() *childProcess {
+	b.processMu.Lock()
+	defer b.processMu.Unlock()
+	return b.rqProcess
+}
+
+func (b *BackendManager) watch(cmd *exec.Cmd, slot **childProcess) {
+	b.processMu.Lock()
+	defer b.processMu.Unlock()
+	*slot = watchChild(cmd, func(child *childProcess) {
+		b.untrack(child.process)
+		b.processMu.Lock()
+		if *slot == child {
+			*slot = nil
+		}
+		b.processMu.Unlock()
+	})
+}
+
+func (b *BackendManager) stopChild(slot **childProcess, name string) {
+	b.processMu.Lock()
+	child := *slot
+	b.processMu.Unlock()
+	if child == nil {
+		return
+	}
+	repeatAfter := time.Duration(0)
+	if slot == &b.rqProcess {
+		repeatAfter = 3 * time.Second
+	}
+	b.log(fmt.Sprintf("Stopping %s...", name), "info")
+	if child.StopAfterRepeat(repeatAfter, 10*time.Second) {
+		b.log(fmt.Sprintf("%s stopped", name), "success")
+	} else {
+		b.log(fmt.Sprintf("%s forcefully killed", name), "warning")
+	}
+	b.processMu.Lock()
+	if *slot == child {
+		*slot = nil
+	}
+	b.processMu.Unlock()
+}
+
+func (b *BackendManager) SetProgressCallback(callback func(progress CommandProgress)) {
+	b.progressCallback = callback
 }
 
 func (b *BackendManager) SetLogCallback(callback func(message string, msgType string)) {
@@ -199,7 +256,7 @@ func MediaRoot(backendDir string) string {
 func (b *BackendManager) StartDjangoServer(backendDir, pythonPath string) error {
 	b.log("Starting Django server...", "info")
 
-	if b.djangoProcess != nil {
+	if child := b.django(); child != nil && child.Running() {
 		b.log("Django already running", "warning")
 		return nil
 	}
@@ -249,9 +306,7 @@ uvicorn.run(
 		return fmt.Errorf("failed to start Django: %w", err)
 	}
 
-	b.djangoProcess = cmd.Process
-	djangoProcess := cmd.Process
-	b.track(djangoProcess, "django", pythonPath)
+	b.track(cmd.Process, "django", pythonPath)
 
 	go func() {
 		scanner := bufio.NewScanner(stdout)
@@ -267,11 +322,7 @@ uvicorn.run(
 		}
 	}()
 
-	go func() {
-		cmd.Wait()
-		b.untrack(djangoProcess)
-		b.djangoProcess = nil
-	}()
+	b.watch(cmd, &b.djangoProcess)
 
 	maxRetries := 10
 	for i := 0; i < maxRetries; i++ {
@@ -289,7 +340,7 @@ uvicorn.run(
 func (b *BackendManager) StartRQWorker(backendDir, pythonPath string) error {
 	b.log("Starting RQ worker...", "info")
 
-	if b.rqProcess != nil {
+	if child := b.rqWorker(); child != nil && child.Running() {
 		b.log("RQ worker already running", "warning")
 		return nil
 	}
@@ -328,9 +379,7 @@ runpy.run_path('manage.py', run_name='__main__')
 		return fmt.Errorf("failed to start RQ worker: %w", err)
 	}
 
-	b.rqProcess = cmd.Process
-	rqProcess := cmd.Process
-	b.track(rqProcess, "rqworker", pythonPath)
+	b.track(cmd.Process, "rqworker", pythonPath)
 
 	go func() {
 		scanner := bufio.NewScanner(stdout)
@@ -346,11 +395,7 @@ runpy.run_path('manage.py', run_name='__main__')
 		}
 	}()
 
-	go func() {
-		cmd.Wait()
-		b.untrack(rqProcess)
-		b.rqProcess = nil
-	}()
+	b.watch(cmd, &b.rqProcess)
 
 	time.Sleep(time.Second)
 
@@ -361,14 +406,15 @@ runpy.run_path('manage.py', run_name='__main__')
 func (b *BackendManager) StopServices() {
 	b.log("Stopping all services...", "info")
 
-	if b.rqProcess != nil {
-		b.stopProcess(b.rqProcess, "RQ worker")
-		b.rqProcess = nil
-	}
+	b.stopChild(&b.rqProcess, "RQ worker")
+	b.stopChild(&b.djangoProcess, "Django server")
 
-	if b.djangoProcess != nil {
-		b.stopProcess(b.djangoProcess, "Django server")
-		b.djangoProcess = nil
+	var redis *childProcess
+	if b.redisManager != nil {
+		redis = b.redisManager.redis()
+	}
+	if stopped := stopRunningChildren(10*time.Second, redis); stopped > 0 {
+		b.log(fmt.Sprintf("Stopped %d running command(s)", stopped), "info")
 	}
 
 	if b.redisManager != nil {
@@ -376,28 +422,6 @@ func (b *BackendManager) StopServices() {
 	}
 
 	b.log("All services stopped", "success")
-}
-
-func (b *BackendManager) stopProcess(process *os.Process, name string) {
-	b.log(fmt.Sprintf("Stopping %s...", name), "info")
-
-	if err := process.Signal(syscall.SIGTERM); err != nil {
-		process.Kill()
-	}
-
-	done := make(chan bool, 1)
-	go func() {
-		process.Wait()
-		done <- true
-	}()
-
-	select {
-	case <-done:
-		b.log(fmt.Sprintf("%s stopped", name), "success")
-	case <-time.After(5 * time.Second):
-		process.Kill()
-		b.log(fmt.Sprintf("%s forcefully killed", name), "warning")
-	}
 }
 
 func (b *BackendManager) IsDjangoRunning() bool {
@@ -420,11 +444,26 @@ func (b *BackendManager) findAvailablePort(startPort int) int {
 	return startPort
 }
 
+func (b *BackendManager) SetBackupDir(dir string) {
+	b.backupDirMu.Lock()
+	defer b.backupDirMu.Unlock()
+	b.backupDir = dir
+}
+
+func (b *BackendManager) backupLocation(backendDir string) string {
+	b.backupDirMu.Lock()
+	defer b.backupDirMu.Unlock()
+	if b.backupDir != "" {
+		return b.backupDir
+	}
+	return filepath.Join(backendDir, "backups")
+}
+
 func (b *BackendManager) getBackendEnv(backendDir string) []string {
 	env := os.Environ()
 
 	mediaPath := MediaRoot(backendDir)
-	backupPath := filepath.Join(backendDir, "backups")
+	backupPath := b.backupLocation(backendDir)
 
 	debugValue := "false"
 	if b.isDev {
@@ -515,44 +554,41 @@ runpy.run_path('manage.py', run_name='__main__')
 	stdout, _ := cmd.StdoutPipe()
 	stderr, _ := cmd.StderrPipe()
 
-	if err := cmd.Start(); err != nil {
+	child, err := startOwnedChild(cmd)
+	if err != nil {
 		return fmt.Errorf("failed to start command: %w", err)
 	}
+	b.track(cmd.Process, "command", pythonPath)
 
 	readOutput := func(reader *bufio.Reader, isError bool) {
-		var lineBuffer strings.Builder
-		for {
-			char, err := reader.ReadByte()
-			if err != nil {
-				if lineBuffer.Len() > 0 {
-					line := lineBuffer.String()
-					b.log(line, map[bool]string{true: "error", false: "info"}[isError])
-					if outputCallback != nil {
-						outputCallback(line, isError)
-					}
+		newCommandOutputReader(
+			func(line string) {
+				b.log(line, map[bool]string{true: "error", false: "info"}[isError])
+				if outputCallback != nil {
+					outputCallback(line, isError)
 				}
-				break
-			}
-
-			if char == '\n' || char == '\r' {
-				if lineBuffer.Len() > 0 {
-					line := lineBuffer.String()
-					b.log(line, map[bool]string{true: "error", false: "info"}[isError])
-					if outputCallback != nil {
-						outputCallback(line, isError)
-					}
-					lineBuffer.Reset()
+			},
+			func(text string, percent int) {
+				if b.progressCallback != nil {
+					b.progressCallback(CommandProgress{Command: command, Text: text, Percent: percent})
 				}
-			} else {
-				lineBuffer.WriteByte(char)
-			}
-		}
+			},
+		).read(reader)
 	}
 
-	go readOutput(bufio.NewReader(stdout), false)
-	go readOutput(bufio.NewReader(stderr), true)
+	var readers sync.WaitGroup
+	readers.Add(2)
+	go func() {
+		defer readers.Done()
+		readOutput(bufio.NewReader(stdout), false)
+	}()
+	go func() {
+		defer readers.Done()
+		readOutput(bufio.NewReader(stderr), true)
+	}()
 
-	if err := cmd.Wait(); err != nil {
+	readers.Wait()
+	if err := child.finish(cmd, func(child *childProcess) { b.untrack(child.process) }); err != nil {
 		return fmt.Errorf("command failed: %w", err)
 	}
 
@@ -573,14 +609,8 @@ func (b *BackendManager) KillOrphanedProcesses() {
 
 // RestartWebServer restarts the web server and worker, which picks up changed sign-in settings.
 func (b *BackendManager) RestartWebServer(backendDir, pythonPath string) error {
-	if b.rqProcess != nil {
-		b.stopProcess(b.rqProcess, "RQ worker")
-		b.rqProcess = nil
-	}
-	if b.djangoProcess != nil {
-		b.stopProcess(b.djangoProcess, "Django server")
-		b.djangoProcess = nil
-	}
+	b.stopChild(&b.rqProcess, "RQ worker")
+	b.stopChild(&b.djangoProcess, "Django server")
 	if err := b.StartDjangoServer(backendDir, pythonPath); err != nil {
 		return err
 	}

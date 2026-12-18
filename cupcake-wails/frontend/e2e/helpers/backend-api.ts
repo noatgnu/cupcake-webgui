@@ -41,6 +41,46 @@ export async function apiGet<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function backendUrl(path: string): Promise<string> {
+  const port: number = await mcp.callBoundMethod('main.App.GetBackendPort');
+  return `http://127.0.0.1:${port}/api/v1/${path}`;
+}
+
+/**
+ * Sends a write request to the embedded backend with the main window's session and returns the
+ * parsed body, or null when the response has none.
+ */
+export async function apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T | null> {
+  const token: string | null = await mcp.evaluate("return localStorage.getItem('ccvAccessToken');", 'main');
+  const isForm = body instanceof FormData;
+  const response = await fetch(await backendUrl(path), {
+    method,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`${method} ${path} returned ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  }
+  const text = await response.text();
+  return text ? (JSON.parse(text) as T) : null;
+}
+
+/**
+ * Whether the backend accepts this username and password, checked without touching the main
+ * window's session.
+ */
+export async function passwordAccepted(username: string, password: string): Promise<boolean> {
+  const response = await fetch(await backendUrl('auth/token/'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  return response.ok;
+}
+
 export async function getTable(tableId: number): Promise<MetadataTable> {
   return apiGet<MetadataTable>(`metadata-tables/${tableId}/`);
 }

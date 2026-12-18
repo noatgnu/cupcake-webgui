@@ -3,13 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { WailsService, ReleaseInfo, DownloadProgress, PythonCandidate } from '../../core/services/wails.service';
+import { DialogKeysDirective } from '../../core/dialog-keys.directive';
 
 type DistributionMode = 'portable' | 'native';
 
 @Component({
   selector: 'app-downloader',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogKeysDirective],
   templateUrl: './downloader.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './downloader.component.scss'

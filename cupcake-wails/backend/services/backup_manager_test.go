@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -441,5 +442,71 @@ func TestDeleteBackupNonExistent(t *testing.T) {
 	err := backupManager.DeleteBackup(nonExistentFile)
 	if err == nil {
 		t.Error("DeleteBackup should fail for non-existent file")
+	}
+}
+
+func TestTheChosenBackupFolderReachesTheBackend(t *testing.T) {
+	backendDir := t.TempDir()
+	backend := NewBackendManager(t.TempDir(), false, NewRedisManager(RedisManagerOptions{UserDataPath: t.TempDir()}))
+	manager := NewBackupManager(t.TempDir(), backend, nil)
+	location := func() string {
+		for _, entry := range backend.getBackendEnv(backendDir) {
+			if strings.HasPrefix(entry, "DBBACKUP_STORAGE_LOCATION=") {
+				return strings.TrimPrefix(entry, "DBBACKUP_STORAGE_LOCATION=")
+			}
+		}
+		return ""
+	}
+	if got := location(); got != manager.GetDefaultBackupDir() {
+		t.Fatalf("backend writes backups to %q, want the default %q", got, manager.GetDefaultBackupDir())
+	}
+	chosen := filepath.Join(t.TempDir(), "chosen")
+	if err := manager.SetBackupDir(chosen); err != nil {
+		t.Fatal(err)
+	}
+	if got := location(); got != chosen {
+		t.Fatalf("backend writes backups to %q, want the chosen %q", got, chosen)
+	}
+	if err := manager.ResetBackupDir(); err != nil {
+		t.Fatal(err)
+	}
+	if got := location(); got != manager.GetDefaultBackupDir() {
+		t.Fatalf("after a reset the backend writes backups to %q, want %q", got, manager.GetDefaultBackupDir())
+	}
+}
+
+func TestBackupSidecarsAreNotListedAndAreDeletedWithTheirBackup(t *testing.T) {
+	userData := t.TempDir()
+	manager := NewBackupManager(userData, nil, nil)
+	dir := manager.GetBackupDir()
+	database := filepath.Join(dir, "default-host-2026-12-18-122451.sqlite3")
+	for name, content := range map[string]string{
+		database:               "db",
+		database + ".metadata": "{}",
+		filepath.Join(dir, "host-2026-12-18.tar"): "media",
+		filepath.Join(dir, ".gitignore"):          "*",
+	} {
+		if err := os.WriteFile(name, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	backups, err := manager.ListBackups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, backup := range backups {
+		names = append(names, backup.Name)
+	}
+	if len(backups) != 2 {
+		t.Fatalf("listed %v, want only the database and media backups", names)
+	}
+
+	if err := manager.DeleteBackup(database); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(database + ".metadata"); !os.IsNotExist(err) {
+		t.Error("the metadata file was left behind after deleting its backup")
 	}
 }

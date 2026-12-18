@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/noatgnu/cupcake-webgui/cupcake-wails/backend/models"
 )
@@ -426,12 +427,16 @@ func (p *PythonManager) InstallDependencies(pythonPath, requirementsPath string)
 		return fmt.Errorf("failed to create stderr pipe: %v", err)
 	}
 
-	if err := cmd.Start(); err != nil {
+	child, err := startOwnedChild(cmd)
+	if err != nil {
 		p.log(fmt.Sprintf("Failed to start pip: %v", err), "error")
 		return err
 	}
 
+	var readers sync.WaitGroup
+	readers.Add(2)
 	go func() {
+		defer readers.Done()
 		buf := make([]byte, 1024)
 		for {
 			n, err := stdout.Read(buf)
@@ -453,6 +458,7 @@ func (p *PythonManager) InstallDependencies(pythonPath, requirementsPath string)
 	}()
 
 	go func() {
+		defer readers.Done()
 		buf := make([]byte, 1024)
 		for {
 			n, err := stderr.Read(buf)
@@ -471,7 +477,8 @@ func (p *PythonManager) InstallDependencies(pythonPath, requirementsPath string)
 		}
 	}()
 
-	if err := cmd.Wait(); err != nil {
+	readers.Wait()
+	if err := child.finish(cmd, nil); err != nil {
 		p.log(fmt.Sprintf("Dependency installation failed: %v", err), "error")
 		return fmt.Errorf("pip install failed: %v", err)
 	}

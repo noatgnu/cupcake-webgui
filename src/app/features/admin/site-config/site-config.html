@@ -129,41 +129,43 @@
               </div>
             </div>
 
-            <div class="card mb-4">
-              <div class="card-header">
-                <div class="d-flex justify-content-between align-items-center">
-                  <h5 class="mb-0">Whisper C++ Transcription Settings</h5>
-                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="refreshWhisperModels()" [disabled]="refreshingWhisperModels() || !canEdit()">
-                    @if (refreshingWhisperModels()) {
-                      <span class="spinner-border spinner-border-sm me-1"></span>
-                    } @else {
-                      <i class="bi bi-arrow-clockwise me-1"></i>
-                    }
-                    Refresh Models
-                  </button>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="mb-3">
-                  <label for="whisperCppModel" class="form-label">Default Whisper Model</label>
-                  @if (loadingWhisperModels()) {
-                    <div class="text-center py-2">
-                      <div class="spinner-border spinner-border-sm text-primary" role="status">
-                        <span class="visually-hidden">Loading models...</span>
-                      </div>
-                    </div>
-                  } @else {
-                    <select class="form-select" id="whisperCppModel" [value]="formData().whisperCppModel" (change)="updateField('whisperCppModel', $any($event.target).value)" [disabled]="!canEdit()">
-                      <option value="">Select a model</option>
-                      @for (model of availableWhisperModels(); track model.path) {
-                        <option [value]="model.path">{{ model.name }} ({{ model.size }})</option>
+            @if (transcriptionAvailable) {
+              <div class="card mb-4">
+                <div class="card-header">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Whisper C++ Transcription Settings</h5>
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="refreshWhisperModels()" [disabled]="refreshingWhisperModels() || !canEdit()">
+                      @if (refreshingWhisperModels()) {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                      } @else {
+                        <i class="bi bi-arrow-clockwise me-1"></i>
                       }
-                    </select>
-                  }
-                  <div class="form-text">The default Whisper C++ model to use for audio transcription. Click "Refresh Models" to scan for available models.</div>
+                      Refresh Models
+                    </button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="mb-3">
+                    <label for="whisperCppModel" class="form-label">Default Whisper Model</label>
+                    @if (loadingWhisperModels()) {
+                      <div class="text-center py-2">
+                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                          <span class="visually-hidden">Loading models...</span>
+                        </div>
+                      </div>
+                    } @else {
+                      <select class="form-select" id="whisperCppModel" [value]="formData().whisperCppModel" (change)="updateField('whisperCppModel', $any($event.target).value)" [disabled]="!canEdit()">
+                        <option value="">Select a model</option>
+                        @for (model of availableWhisperModels(); track model.path) {
+                          <option [value]="model.path">{{ model.name }} ({{ model.size }})</option>
+                        }
+                      </select>
+                    }
+                    <div class="form-text">The default Whisper C++ model to use for audio transcription. Click "Refresh Models" to scan for available models.</div>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
 
             <div class="card mb-4">
               <div class="card-header">
@@ -300,10 +302,12 @@
                   <dt class="col-sm-6">Backup Replay:</dt>
                   <dd class="col-sm-6">{{ config()?.backupCrossAccountReplay === 'admin_approval' ? 'Staff approval' : 'Blocked' }}</dd>
 
-                  <dt class="col-sm-6">Whisper Model:</dt>
-                  <dd class="col-sm-6">
-                    <small class="text-muted">{{ config()?.whisperCppModel || 'Not set' }}</small>
-                  </dd>
+                  @if (transcriptionAvailable) {
+                    <dt class="col-sm-6">Whisper Model:</dt>
+                    <dd class="col-sm-6">
+                      <small class="text-muted">{{ config()?.whisperCppModel || 'Not set' }}</small>
+                    </dd>
+                  }
                 </dl>
 
                 @if (config()?.updatedAt) {

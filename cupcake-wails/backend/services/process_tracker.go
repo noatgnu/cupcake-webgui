@@ -95,7 +95,12 @@ func (p *ProcessTracker) IsOwnProcess(pid int, marker string) bool {
 	if err != nil {
 		return false
 	}
-	return DescriptionMatches(description, marker) || DescriptionMatches(description, ProcessMarker(marker))
+	for _, candidate := range ProcessMarkers(marker) {
+		if DescriptionMatches(description, candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 // KillOrphanedProcesses stops the recorded processes that are still running as the processes the app started,
@@ -113,9 +118,8 @@ func (p *ProcessTracker) KillOrphanedProcesses() int {
 			continue
 		}
 		log.Printf("[ProcessTracker] Stopping leftover %s (PID %d)", proc.Type, proc.PID)
-		if err := process.Kill(); err == nil {
-			killed++
-		}
+		killTree(process)
+		killed++
 	}
 	p.processes = []models.ProcessTracking{}
 	p.saveProcesses()

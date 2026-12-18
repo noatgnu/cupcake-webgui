@@ -2,11 +2,12 @@ import { Component, signal, inject, ChangeDetectionStrategy } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SignInMode, SignInSettings, WailsService } from '../../core/services/wails.service';
+import { DialogKeysDirective } from '../../core/dialog-keys.directive';
 
 @Component({
   selector: 'app-superuser',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogKeysDirective],
   templateUrl: './superuser.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './superuser.component.scss'

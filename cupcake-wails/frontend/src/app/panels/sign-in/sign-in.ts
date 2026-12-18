@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 
 import { SignInMode, SignInSettings, WailsService } from '../../core/services/wails.service';
+import { DialogKeysDirective } from '../../core/dialog-keys.directive';
 
 export const SESSION_DAY_CHOICES = [1, 7, 14, 30, 90];
 
 @Component({
   selector: 'app-sign-in',
-  imports: [FormsModule],
+  imports: [FormsModule, DialogKeysDirective],
   templateUrl: './sign-in.html',
   styleUrl: './sign-in.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -222,7 +222,7 @@ export async function createTableFromTemplate(
  * Runs a Management panel command and waits until the panel reports it finished, failing with
  * the panel's own error output when the command does not succeed.
  */
-async function runManagementCommand(displayName: string, timeoutMs: number): Promise<void> {
+export async function runManagementCommand(displayName: string, timeoutMs: number): Promise<void> {
   const MANAGEMENT = 'management';
   if (!(await mcp.waitForWindow(MANAGEMENT, 1000))) {
     await mcp.callBoundMethod('main.App.OpenManagementPanel');

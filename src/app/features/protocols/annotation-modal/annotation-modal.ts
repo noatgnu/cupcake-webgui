@@ -10,6 +10,7 @@ import { MolarityCalculatorAnnotation } from '../molarity-calculator-annotation/
 import { SketchAnnotation } from '../sketch-annotation/sketch-annotation';
 import type { StepAnnotation } from '@noatgnu/cupcake-red-velvet';
 import type { InstrumentUsage } from '@noatgnu/cupcake-macaron';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-annotation-modal',
@@ -35,7 +36,8 @@ export class AnnotationModal implements OnInit {
   selectedFile = signal<File | null>(null);
   selectedAnnotationType = AnnotationType.Image;
   annotationText = '';
-  autoTranscribe = true;
+  readonly transcriptionAvailable = !environment.isWails;
+  autoTranscribe = this.transcriptionAvailable;
 
   readonly AnnotationType = AnnotationType;
 

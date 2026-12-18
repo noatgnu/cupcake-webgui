@@ -271,7 +271,8 @@ func (u *UvManager) stream(cmd *exec.Cmd) error {
 	}
 	cmd.Stderr = cmd.Stdout
 
-	if err := cmd.Start(); err != nil {
+	child, err := startOwnedChild(cmd)
+	if err != nil {
 		return err
 	}
 
@@ -282,7 +283,7 @@ func (u *UvManager) stream(cmd *exec.Cmd) error {
 		}
 	}
 
-	return cmd.Wait()
+	return child.finish(cmd, nil)
 }
 
 func venvPythonPath(venvDir string) string {

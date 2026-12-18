@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { execFileSync } from 'child_process';
 import { readFileSync, statSync } from 'fs';
 import { join } from 'path';
 
-import { IsolatedApp, launchIsolated, listeningAddresses, processRunning, provisionBackend } from '../helpers/isolated-app';
+import { alive, commandLine, descendants, IsolatedApp, listeningPorts, launchIsolated, listeningAddresses, processRunning, provisionBackend, zombies } from '../helpers/isolated-app';
 import * as mcp from '../helpers/mcp-client';
 import { captureWindow } from '../helpers/screenshots';
 
@@ -25,10 +26,22 @@ test.skip(!BINARY || !BACKEND_SOURCE || !BACKEND_PYTHON, 'set WAILS_APP_BINARY, 
 let app: IsolatedApp;
 let listeningBefore = new Set<string>();
 
+async function startValkeyDownloadIfAsked(): Promise<void> {
+  if (!(await mcp.windowNames()).includes('downloader')) {
+    return;
+  }
+  if (!(await mcp.elementExists('.panel-footer .btn-primary:not([disabled])', 'downloader'))) {
+    return;
+  }
+  await captureClean('downloader', 'Download Valkey', 'valkey-download', 'Downloading Valkey, the background task service, on first launch');
+  await mcp.click('.panel-footer .btn-primary', 'downloader');
+}
+
 async function start(decoys = false): Promise<void> {
   app = launchIsolated(BINARY, CONFIG_HOME, DISPLAY, decoys ? DECOY : '');
   expect(await mcp.waitFor(async () => {
     try {
+      await startValkeyDownloadIfAsked();
       return await mcp.callBoundMethod('main.App.IsBackendReady');
     } catch {
       return false;
@@ -64,6 +77,27 @@ async function captureClean(window: string, title: string, name: string, caption
   captureWindow(DISPLAY, title, LINEUP, name, caption);
 }
 
+function recordedProcesses(): { pid: number; type: string }[] {
+  return JSON.parse(readFileSync(join(app.dataDir, 'processes.json'), 'utf8'));
+}
+
+async function waitUntil(check: () => boolean, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) {
+      return true;
+    }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  return check();
+}
+
+function expectDecoysRunning(): void {
+  for (const decoy of ['rqworker', 'valkey-server', 'uvicorn']) {
+    expect(processRunning(`${decoy}.*${DECOY}`), `the ${decoy} decoy was stopped`).toBe(true);
+  }
+}
+
 function refreshTokenDays(token: string): number {
   const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
   return (payload.exp - payload.iat) / 86400;
@@ -82,9 +116,7 @@ test.describe('Desktop app: local-only backend and sign-in choices', () => {
     test.setTimeout(STARTUP_TIMEOUT + 120000);
     listeningBefore = listeningAddresses();
     await start(true);
-    for (const decoy of ['rqworker', 'valkey-server', 'uvicorn']) {
-      expect(processRunning(`${decoy}.*${DECOY}`), `the ${decoy} decoy was stopped`).toBe(true);
-    }
+    expectDecoysRunning();
   });
 
   test('the backend, Redis and every other port the app opened listen only on this computer', async () => {
@@ -170,5 +202,60 @@ test.describe('Desktop app: local-only backend and sign-in choices', () => {
     await reloadMain();
     expect(await mcp.waitFor(async () => (await mainState()).signedIn, 60000, 1000)).toBe(true);
     expect((await mainState()).hash).not.toContain('login');
+  });
+
+  test('the running app leaves no zombie processes', () => {
+    const pid = app.pid();
+    expect(pid).toBeDefined();
+    const parents = new Set([pid, ...descendants(pid!)]);
+    expect(zombies().filter(zombie => parents.has(zombie.ppid))).toEqual([]);
+  });
+
+  test('after the app crashes, the next start stops the services it left behind', async () => {
+    test.setTimeout(STARTUP_TIMEOUT + 60000);
+    const orphans = recordedProcesses();
+    expect(orphans.map(record => record.type).sort()).toEqual(['django', 'redis', 'rqworker']);
+    process.kill(app.pid()!, 'SIGKILL');
+    expect(await waitUntil(() => !alive(app.pid() ?? -1) || zombies().some(zombie => zombie.pid === app.pid()), 10000)).toBe(true);
+    expect(orphans.filter(record => alive(record.pid)).length, 'services outlive a crash before the next start').toBeGreaterThan(0);
+    app.stop();
+    await start(true);
+    expect(await waitUntil(() => orphans.every(record => !alive(record.pid)), 30000), 'services from the crashed run still running').toBe(true);
+    expect(recordedProcesses().map(record => record.type).sort()).toEqual(['django', 'redis', 'rqworker']);
+    expectDecoysRunning();
+  });
+
+  test('quitting during a long background job and an ontology import stops every process the app started', async () => {
+    test.setTimeout(240000);
+    const pid = app.pid()!;
+    const redis = recordedProcesses().find(record => record.type === 'redis')!;
+    const worker = recordedProcesses().find(record => record.type === 'rqworker')!;
+    const redisPort = listeningPorts(redis.pid)[0];
+    expect(redisPort).toBeGreaterThan(0);
+    execFileSync(BACKEND_PYTHON, [
+      '-c',
+      `from redis import Redis; from rq import Queue; Queue('default', connection=Redis(port=${redisPort}, db=3)).enqueue('time.sleep', 300, job_timeout=600)`,
+    ]);
+    expect(await waitUntil(() => descendants(worker.pid).length > 0, 30000), 'the worker did not start the job').toBe(true);
+    mcp.callBoundMethod('main.App.RunLoadOntologies', { noLimit: true, types: ['ncbi'] }).catch(() => undefined);
+    const importing = () => descendants(pid).filter(child => commandLine(child).includes('load_ontologies'));
+    expect(await waitUntil(() => importing().length > 0, 30000), 'the ontology import did not start').toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    expect(importing().length, 'the ontology import finished before the app quit').toBeGreaterThan(0);
+    expect(descendants(worker.pid).length, 'the job finished before the app quit').toBeGreaterThan(0);
+
+    const started = descendants(pid);
+    const services = recordedProcesses();
+    expect(services.every(record => started.includes(record.pid))).toBe(true);
+    const port: number = await mcp.callBoundMethod('main.App.GetBackendPort');
+    expect(listeningAddresses()).toContain(`127.0.0.1:${port}`);
+
+    expect(await app.quit(90000), 'the app did not quit within 90 seconds').toBe(true);
+
+    expect(await waitUntil(() => started.every(child => !alive(child)), 15000), 'processes the app started are still running').toBe(true);
+    expect([...listeningAddresses()].filter(address => address.endsWith(`:${port}`))).toEqual([]);
+    const parents = new Set([pid, ...started]);
+    expect(zombies().filter(zombie => parents.has(zombie.ppid) && zombie.pid !== pid)).toEqual([]);
+    expectDecoysRunning();
   });
 });

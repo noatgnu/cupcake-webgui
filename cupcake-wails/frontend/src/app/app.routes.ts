@@ -32,6 +32,10 @@ export const routes: Routes = [
     loadComponent: () => import('./panels/management/management.component').then(m => m.ManagementComponent)
   },
   {
+    path: 'backup-update',
+    loadComponent: () => import('./panels/backup-update/backup-update').then(m => m.BackupUpdateComponent)
+  },
+  {
     path: 'debug',
     loadComponent: () => import('./panels/debug/debug.component').then(m => m.DebugComponent)
   },

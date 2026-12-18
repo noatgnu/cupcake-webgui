@@ -11,9 +11,11 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
+	"sync"
 	"time"
 )
+
+const redisStartTimeout = 30 * time.Second
 
 type RedisNotFoundError struct {
 	message string
@@ -38,7 +40,8 @@ type RedisManager struct {
 	isDev        bool
 	redisDir     string
 	redisPort    int
-	redisProcess *os.Process
+	processMu    sync.Mutex
+	redisProcess *childProcess
 	logCallback  func(message string, msgType string)
 	tracker      *ProcessTracker
 }
@@ -79,6 +82,12 @@ func (r *RedisManager) FindRedisServer() (string, error) {
 		serverName = "valkey-server"
 	}
 
+	if runtime.GOOS == "darwin" {
+		if found := FindMacRedisServer(r.redisDir); found != "" {
+			return found, nil
+		}
+	}
+
 	localPath := filepath.Join(r.redisDir, serverName)
 	if _, err := os.Stat(localPath); err == nil {
 		return localPath, nil
@@ -104,7 +113,7 @@ func (r *RedisManager) FindRedisServer() (string, error) {
 }
 
 func (r *RedisManager) StartRedis() error {
-	if r.redisProcess != nil && r.IsRedisRunning() {
+	if child := r.redis(); child != nil && child.Running() && r.IsRedisRunning() {
 		r.log("Redis is already running", "info")
 		return nil
 	}
@@ -143,10 +152,8 @@ func (r *RedisManager) StartRedis() error {
 		return fmt.Errorf("failed to start Redis: %w", err)
 	}
 
-	r.redisProcess = cmd.Process
-	redisProcess := cmd.Process
 	if r.tracker != nil {
-		r.tracker.TrackProcess(redisProcess.Pid, "redis", serverPath)
+		r.tracker.TrackProcess(cmd.Process.Pid, "redis", serverPath)
 	}
 
 	go func() {
@@ -163,17 +170,21 @@ func (r *RedisManager) StartRedis() error {
 		}
 	}()
 
-	go func() {
-		cmd.Wait()
+	r.processMu.Lock()
+	child := watchChild(cmd, func(child *childProcess) {
 		if r.tracker != nil {
-			r.tracker.UntrackProcess(redisProcess.Pid)
+			r.tracker.UntrackProcess(child.Pid())
 		}
-		r.redisProcess = nil
-	}()
+		r.processMu.Lock()
+		if r.redisProcess == child {
+			r.redisProcess = nil
+		}
+		r.processMu.Unlock()
+	})
+	r.redisProcess = child
+	r.processMu.Unlock()
 
-	time.Sleep(time.Second)
-
-	if !r.IsRedisRunning() {
+	if !waitUntilReady(child, r.IsRedisRunning, redisStartTimeout, 200*time.Millisecond) {
 		return fmt.Errorf("redis failed to start")
 	}
 
@@ -181,32 +192,30 @@ func (r *RedisManager) StartRedis() error {
 	return nil
 }
 
+func (r *RedisManager) redis() *childProcess {
+	r.processMu.Lock()
+	defer r.processMu.Unlock()
+	return r.redisProcess
+}
+
 func (r *RedisManager) StopRedis() error {
-	if r.redisProcess == nil {
+	child := r.redis()
+	if child == nil {
 		return nil
 	}
 
 	r.log("Stopping Redis...", "info")
-
-	if err := r.redisProcess.Signal(syscall.SIGTERM); err != nil {
-		r.redisProcess.Kill()
-	}
-
-	done := make(chan bool, 1)
-	go func() {
-		r.redisProcess.Wait()
-		done <- true
-	}()
-
-	select {
-	case <-done:
+	if child.Stop(5 * time.Second) {
 		r.log("Redis stopped", "success")
-	case <-time.After(5 * time.Second):
-		r.redisProcess.Kill()
+	} else {
 		r.log("Redis forcefully killed", "warning")
 	}
 
-	r.redisProcess = nil
+	r.processMu.Lock()
+	if r.redisProcess == child {
+		r.redisProcess = nil
+	}
+	r.processMu.Unlock()
 	return nil
 }
 
@@ -250,8 +259,8 @@ func (r *RedisManager) DownloadValkey(progressHandler func(float64)) error {
 }
 
 func (r *RedisManager) GetPID() int {
-	if r.redisProcess != nil {
-		return r.redisProcess.Pid
+	if child := r.redis(); child != nil {
+		return child.Pid()
 	}
 
 	cmd := exec.Command("lsof", "-ti", fmt.Sprintf(":%d", r.redisPort))
