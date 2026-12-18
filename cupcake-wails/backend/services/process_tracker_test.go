@@ -22,7 +22,19 @@ func startSleeper(t *testing.T) *exec.Cmd {
 		cmd.Process.Kill()
 		cmd.Wait()
 	})
+	waitUntilRunningAs(t, cmd, sleepPath(t))
 	return cmd
+}
+
+func waitUntilRunningAs(t *testing.T, cmd *exec.Cmd, marker string) {
+	t.Helper()
+	tracker := NewProcessTracker(t.TempDir())
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if tracker.IsOwnProcess(cmd.Process.Pid, marker) {
+			return
+		}
+	}
+	t.Fatalf("process %d never showed up as %s", cmd.Process.Pid, marker)
 }
 
 func waitForExit(cmd *exec.Cmd) bool {
@@ -127,10 +139,8 @@ func TestIsOwnProcessMatchesThePathWithLinksResolved(t *testing.T) {
 		cmd.Process.Kill()
 		cmd.Wait()
 	}()
+	waitUntilRunningAs(t, cmd, link)
 	tracker := NewProcessTracker(t.TempDir())
-	if !tracker.IsOwnProcess(cmd.Process.Pid, link) {
-		t.Fatal("a process started through a link was not recognised")
-	}
 	if tracker.IsOwnProcess(cmd.Process.Pid, "") {
 		t.Fatal("an empty marker matched")
 	}
