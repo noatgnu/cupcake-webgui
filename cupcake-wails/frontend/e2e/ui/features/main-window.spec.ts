@@ -140,6 +140,19 @@ test.describe('Main window and lab features', () => {
     )).toBe(true);
     expect(await mcp.evaluate(`return document.body.textContent.includes('Whisper');`, MAIN)).toBe(false);
     expect(await mcp.elementExists('#whisperCppModel', MAIN)).toBe(false);
+    expect(await mcp.elementExists('#showWebrtc', MAIN)).toBe(false);
+  });
+
+  test('a protocol session has no live session on the desktop', async () => {
+    const protocol = await create('protocols/', { protocol_title: `Live ${unique()}` });
+    const session = await create('sessions/', { name: `Run ${unique()}`, protocols: [protocol.id] });
+    await mcp.evaluate(`window.location.hash = '#/protocols/sessions/${session.id}'; return true;`, MAIN);
+    expect(await mcp.waitFor(
+      () => mcp.evaluate(`return !!document.querySelector('[title="Export session with all protocols and annotations as HTML"]');`, MAIN),
+      30000,
+      500,
+    )).toBe(true);
+    expect(await mcp.elementExists('[title="Toggle Live Session"]', MAIN)).toBe(false);
   });
 
   test('task progress reaches the main window over the notification socket', async () => {

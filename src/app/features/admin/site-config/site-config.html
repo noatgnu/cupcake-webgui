@@ -238,14 +238,16 @@
                     </div>
                   </div>
 
-                  <div class="col-md-6 mb-3">
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="showWebrtc" [checked]="$safeNavigationMigration(formData().uiFeatures?.show_webrtc)" (change)="updateUIFeature('show_webrtc', $any($event.target).checked)" [disabled]="!canEdit()">
-                      <label class="form-check-label" for="showWebrtc">
-                        Show WebRTC
-                      </label>
+                  @if (webrtcAvailable) {
+                    <div class="col-md-6 mb-3">
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="showWebrtc" [checked]="$safeNavigationMigration(formData().uiFeatures?.show_webrtc)" (change)="updateUIFeature('show_webrtc', $any($event.target).checked)" [disabled]="!canEdit()">
+                        <label class="form-check-label" for="showWebrtc">
+                          Show WebRTC
+                        </label>
+                      </div>
                     </div>
-                  </div>
+                  }
 
                   <div class="col-md-6 mb-3">
                     <div class="form-check form-switch">

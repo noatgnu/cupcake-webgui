@@ -136,6 +136,9 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
   showWebRTC = signal(false);
 
   webrtcFeatureEnabled = computed(() => {
+    if (environment.isWails) {
+      return false;
+    }
     const config = this.siteConfig();
     return config?.uiFeaturesWithDefaults?.['showWebrtc'] !== false;
   });

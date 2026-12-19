@@ -34,6 +34,7 @@ export class SiteConfig implements OnInit {
   });
 
   readonly transcriptionAvailable = !environment.isWails;
+  readonly webrtcAvailable = !environment.isWails;
   availableWhisperModels = signal<any[]>([]);
   loadingWhisperModels = signal(false);
   refreshingWhisperModels = signal(false);
