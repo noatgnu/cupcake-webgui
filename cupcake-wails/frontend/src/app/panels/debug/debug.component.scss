@@ -39,8 +39,12 @@
   padding: 2.5px 7px;
   border-radius: var(--native-control-radius);
   font-size: 10.5px;
-  outline: none;
   cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--native-focus-outline);
+    outline-offset: var(--native-focus-offset);
+  }
 }
 
 .btn-clear {

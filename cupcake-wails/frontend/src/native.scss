@@ -25,8 +25,8 @@ input[type='radio'] {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--native-accent) 50%, transparent);
-  outline-offset: 0;
+  outline: var(--native-focus-outline);
+  outline-offset: var(--native-focus-offset);
 }
 
 .panel-header {
@@ -124,7 +124,11 @@ html[data-platform='windows'] .panel-footer {
   box-shadow: none;
 
   &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--native-accent) 88%, black);
+    background: var(--native-accent-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--native-accent-pressed);
   }
 
   &:disabled {
@@ -162,14 +166,15 @@ html[data-platform='windows'] .panel-footer {
   background: var(--native-field);
   border: none;
   border-radius: calc(var(--native-control-radius) - 1px);
-  box-shadow: 0 0 0 0.5px var(--native-control-edge), inset 0 0.5px 1px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--native-field-shadow);
   color: var(--native-label);
   font-family: inherit;
   font-size: var(--native-font-size);
 
   &:focus-within,
   &:focus {
-    outline: 3px solid color-mix(in srgb, var(--native-accent) 50%, transparent);
+    outline: var(--native-field-focus-outline);
+    box-shadow: var(--native-field-focus-shadow);
   }
 
   input,

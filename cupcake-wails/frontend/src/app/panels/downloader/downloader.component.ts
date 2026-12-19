@@ -55,15 +55,15 @@ export class DownloaderComponent implements OnInit {
   successMessage = signal('');
 
   progressTitle = computed(() => {
-    if (this.downloadType === 'valkey') return 'Downloading Core Service';
+    if (this.downloadType === 'valkey') return 'Downloading Valkey';
     return this.distributionMode() === 'portable'
-      ? 'Downloading Distribution'
-      : 'Orchestrating Environment';
+      ? 'Downloading Backend'
+      : 'Setting Up Backend';
   });
 
   downloadButtonLabel = computed(() => {
-    if (this.downloadType === 'valkey') return 'Begin Download';
-    return this.distributionMode() === 'portable' ? 'Begin Download' : 'Start Orchestration';
+    if (this.downloadType === 'valkey') return 'Download';
+    return this.distributionMode() === 'portable' ? 'Download' : 'Set Up';
   });
 
   portableReleases = computed(() => this.releases().filter(release => release.hasPortable));

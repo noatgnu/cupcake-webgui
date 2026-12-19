@@ -49,7 +49,7 @@
   color: var(--cupcake-text-dim);
   border-radius: var(--native-control-radius);
 
-  &:hover { background: var(--cupcake-border); }
+  &:hover:not(.active) { background: var(--cupcake-border); }
 
   i { font-size: 14px; width: 16px; text-align: center; }
 }
@@ -206,6 +206,16 @@
 
   .row-meta,
   .row-path {
+    color: inherit;
+    opacity: 0.8;
+  }
+}
+
+.mode-row.active {
+  color: var(--native-accent-text);
+
+  .mode-desc,
+  .check {
     color: inherit;
     opacity: 0.8;
   }

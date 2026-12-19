@@ -179,7 +179,7 @@
     color: var(--cupcake-text);
     font-size: 10.5px;
 
-    &:focus { outline: none; border-color: var(--cupcake-primary); }
+    &:focus { outline: var(--native-field-focus-outline); box-shadow: var(--native-field-focus-shadow); }
     &:disabled { opacity: 0.4; }
   }
 }

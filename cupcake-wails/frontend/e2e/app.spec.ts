@@ -85,7 +85,7 @@ test.describe('Cupcake Vanilla Wails Integration', () => {
 
     await page.goto('/#/management');
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('.title:has-text("System Management")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.title:has-text("Database Setup")')).toBeVisible({ timeout: 10000 });
 
     await page.goto('/#/debug');
     await page.waitForLoadState('networkidle');

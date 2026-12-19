@@ -64,10 +64,6 @@
   font-size: 13px;
 }
 
-.service-row.ready {
-  background: color-mix(in srgb, var(--cupcake-success) 3%, transparent);
-}
-
 .status-icon {
   font-size: 12px;
   color: var(--cupcake-text-faint);
@@ -80,7 +76,7 @@
 
 .service-name {
   color: var(--cupcake-text-muted);
-  width: 100px;
+  width: 140px;
   flex-shrink: 0;
 }
 
