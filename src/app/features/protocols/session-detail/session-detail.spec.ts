@@ -9,7 +9,8 @@ import { CUPCAKE_CORE_CONFIG, ToastService, AuthService, SiteConfigService, Them
 import {
   SessionService, ProtocolService, ProtocolSectionService, ProtocolStepService,
   StepReagentService, StepAnnotationService, TimeKeeperService, AnnotationChunkedUploadService,
-  CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService
+  CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService,
+  StepVariationService
 } from '@noatgnu/cupcake-red-velvet';
 import { InstrumentUsageService, ReagentActionService, InstrumentService, ReagentService, ActionType } from '@noatgnu/cupcake-macaron';
 import type { ReagentAction } from '@noatgnu/cupcake-macaron';
@@ -20,13 +21,15 @@ describe('SessionDetail', () => {
   let component: SessionDetail;
   let fixture: ComponentFixture<SessionDetail>;
   let timerEvents: Subject<any>;
+  let mockStepVariationService: jasmine.SpyObj<StepVariationService>;
 
   beforeEach(async () => {
     const mockSessionService = jasmine.createSpyObj('SessionService', ['getSession', 'getSessions']);
     const mockProtocolService = jasmine.createSpyObj('ProtocolService', ['getProtocol', 'getProtocols']);
     const mockSectionService = jasmine.createSpyObj('ProtocolSectionService', ['getSections']);
     const mockStepService = jasmine.createSpyObj('ProtocolStepService', ['getProtocolStep', 'getProtocolSteps']);
-    const mockStepReagentService = jasmine.createSpyObj('StepReagentService', ['getStepReagents']);
+    const mockStepReagentService = jasmine.createSpyObj('StepReagentService', ['getStepReagents', 'getReagentsByProtocol']);
+    mockStepVariationService = jasmine.createSpyObj('StepVariationService', ['getStepVariations', 'createStepVariation']);
     const mockStepAnnotationService = jasmine.createSpyObj('StepAnnotationService', ['getStepAnnotations']);
     const mockInstrumentUsageStepAnnotationService = jasmine.createSpyObj('InstrumentUsageStepAnnotationService', ['getLinks']);
     const mockInstrumentUsageService = jasmine.createSpyObj('InstrumentUsageService', ['getInstrumentUsage', 'createInstrumentUsage']);
@@ -78,6 +81,7 @@ describe('SessionDetail', () => {
         { provide: ProtocolSectionService, useValue: mockSectionService },
         { provide: ProtocolStepService, useValue: mockStepService },
         { provide: StepReagentService, useValue: mockStepReagentService },
+        { provide: StepVariationService, useValue: mockStepVariationService },
         { provide: StepAnnotationService, useValue: mockStepAnnotationService },
         { provide: InstrumentUsageStepAnnotationService, useValue: mockInstrumentUsageStepAnnotationService },
         { provide: InstrumentUsageService, useValue: mockInstrumentUsageService },
@@ -189,5 +193,99 @@ describe('SessionDetail', () => {
       jasmine.clock().uninstall();
     }
   });
-});
 
+  it('loads the steps, step reagents and bookings of a session with one request each', () => {
+    const steps = TestBed.inject(ProtocolStepService) as jasmine.SpyObj<ProtocolStepService>;
+    const stepReagents = TestBed.inject(StepReagentService) as jasmine.SpyObj<StepReagentService>;
+    const bookings = TestBed.inject(ReagentActionService) as jasmine.SpyObj<ReagentActionService>;
+    steps.getProtocolSteps.and.returnValue(of({ count: 3, results: [
+      { id: 5, stepSection: 1 }, { id: 6, stepSection: 1 }, { id: 7, stepSection: 2 }
+    ] } as any));
+    stepReagents.getReagentsByProtocol.and.returnValue(of({ count: 2, results: [{ id: 20, step: 5 }, { id: 21, step: 7 }] } as any));
+    bookings.getReagentActions.and.returnValue(of({ count: 2, results: [{ id: 30, step: 6 }, { id: 31 }] } as any));
+    ['initializeTimers', 'loadTimersFromBackend', 'loadStepAnnotations', 'loadSessionVariations'].forEach(name => spyOn(component as any, name));
+    spyOn(component as any, 'loadStoredReagentMetadata');
+    spyOn(component as any, 'loadStoredReagent');
+    component.session.set({ id: 3 } as any);
+
+    component.loadAllSteps([{ id: 1, protocol: 43 } as any, { id: 2, protocol: 43 } as any, { id: 4, protocol: 43 } as any]);
+
+    expect(steps.getProtocolSteps).toHaveBeenCalledOnceWith({ protocol: 43, ordering: 'order', limit: 500, offset: 0 });
+    expect(stepReagents.getReagentsByProtocol).toHaveBeenCalledOnceWith(43, 500, 0);
+    expect(bookings.getReagentActions).toHaveBeenCalledOnceWith({ session: 3, limit: 500, offset: 0 });
+    expect(component.steps().get(1)!.map(step => step.id)).toEqual([5, 6]);
+    expect(component.steps().get(4)).toEqual([]);
+    expect(component.stepReagents().get(7)!.map(reagent => reagent.id)).toEqual([21]);
+    expect(component.reagentActions().get(6)!.map(action => action.id)).toEqual([30]);
+  });
+
+  describe('step variations', () => {
+    const variation = (id: number, step: number, variationDuration = 600) =>
+      ({ id, step, session: 3, variationDescription: `Change ${id}`, variationDuration }) as any;
+
+    beforeEach(() => {
+      (TestBed.inject(AuthService) as any).currentUser.set({ id: 1 });
+      component.session.set({ id: 3, owner: 1 } as any);
+      component.sections.set([{ id: 1 } as any]);
+      component.steps.set(new Map([[1, [{ id: 5, stepDuration: 900 } as any, { id: 6 } as any]]]));
+      component.currentStepIndex.set(0);
+    });
+
+    it('loads the session variations once and shows those of the current step', () => {
+      mockStepVariationService.getStepVariations.and.returnValue(of({ count: 3, results: [variation(1, 5), variation(2, 6), variation(3, 5)] } as any));
+
+      component.loadSessionVariations();
+
+      expect(mockStepVariationService.getStepVariations).toHaveBeenCalledOnceWith({ session: 3, limit: 500, offset: 0 });
+      expect(component.currentStepVariations().map(v => v.id)).toEqual([1, 3]);
+      component.currentStepIndex.set(1);
+      expect(component.currentStepVariations().map(v => v.id)).toEqual([2]);
+    });
+
+    it('starts a new variation from the step duration and saves it for this session', () => {
+      mockStepVariationService.createStepVariation.and.returnValue(of(variation(4, 5, 5400)));
+
+      component.openVariationForm();
+      expect(component.variationDuration()).toBe(900);
+      component.variationDescription.set('  Grown at 30 °C instead of 37 °C ');
+      component.variationDuration.set(5400);
+      component.saveVariation();
+
+      expect(mockStepVariationService.createStepVariation).toHaveBeenCalledOnceWith({
+        step: 5, session: 3, variationDescription: 'Grown at 30 °C instead of 37 °C', variationDuration: 5400
+      });
+      expect(component.currentStepVariations().map(v => v.id)).toEqual([4]);
+      expect(component.variationFormOpen()).toBeFalse();
+    });
+
+    it('needs a description before saving', () => {
+      component.openVariationForm();
+      component.variationDescription.set('   ');
+
+      expect(component.canSaveVariation()).toBeFalse();
+      component.saveVariation();
+      expect(mockStepVariationService.createStepVariation).not.toHaveBeenCalled();
+    });
+
+    it('closes the form when moving to another step so nothing is saved to the wrong step', () => {
+      component.openVariationForm();
+      component.variationDescription.set('Longer spin');
+
+      component.currentStepIndex.set(1);
+      component.saveVariation();
+
+      expect(component.variationFormOpen()).toBeFalse();
+      expect(mockStepVariationService.createStepVariation).not.toHaveBeenCalled();
+    });
+
+    it('does not save for someone who cannot edit the session', () => {
+      component.session.set({ id: 3, owner: 2 } as any);
+      component.openVariationForm();
+      component.variationDescription.set('Longer spin');
+
+      component.saveVariation();
+
+      expect(mockStepVariationService.createStepVariation).not.toHaveBeenCalled();
+    });
+  });
+});

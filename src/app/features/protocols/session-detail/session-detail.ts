@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { HttpClient } from '@angular/common/http';
-import { SessionService, ProtocolService, ProtocolSectionService, ProtocolStepService, StepReagentService, StepAnnotationService, TimeKeeperService, AnnotationChunkedUploadService, CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService } from '@noatgnu/cupcake-red-velvet';
-import type { Session, ProtocolModel, ProtocolSection, ProtocolStep, StepReagent, StepAnnotation, TimeKeeper, TimeKeeperStartedEvent, TimeKeeperStoppedEvent, TimeKeeperUpdatedEvent, TranscriptionStartedEvent, TranscriptionCompletedEvent, TranscriptionFailedEvent } from '@noatgnu/cupcake-red-velvet';
+import { SessionService, ProtocolService, ProtocolSectionService, ProtocolStepService, StepReagentService, StepAnnotationService, TimeKeeperService, AnnotationChunkedUploadService, CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService, StepVariationService } from '@noatgnu/cupcake-red-velvet';
+import type { Session, ProtocolModel, ProtocolSection, ProtocolStep, StepReagent, StepVariation, StepAnnotation, TimeKeeper, TimeKeeperStartedEvent, TimeKeeperStoppedEvent, TimeKeeperUpdatedEvent, TranscriptionStartedEvent, TranscriptionCompletedEvent, TranscriptionFailedEvent } from '@noatgnu/cupcake-red-velvet';
 import { InstrumentUsageService, InstrumentUsageCreateRequest, InstrumentUsage, ReagentActionService, ReagentAction, InstrumentService, ReagentService } from '@noatgnu/cupcake-macaron';
 import { ToastService, AuthService, AnnotationType, AsyncTaskStatus, TaskType, SiteConfigService, ThemeService, ConfirmDialogService } from '@noatgnu/cupcake-core';
 import { MetadataTable, MetadataColumn, Websocket as CCVWebSocketService } from '@noatgnu/cupcake-vanilla';
 import { DurationFormatPipe } from '../../../shared/pipes/duration-format-pipe';
+import { DurationInput } from '../../../shared/components/duration-input/duration-input';
 import { StepTemplatePipe } from '../../../shared/pipes/step-template-pipe';
 import { TimerService } from '../../../shared/services/timer';
 import { AnnotationModal } from '../annotation-modal/annotation-modal';
@@ -22,6 +23,7 @@ import { forkJoin, Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import { AccessUtils } from '../../../shared/utils/access.utils';
+import { fetchAllPages } from '../../../shared/utils/fetch-all-pages';
 
 interface CalculatorHistoryData {
   history: any[];
@@ -33,7 +35,7 @@ interface MolarityHistoryData {
 
 @Component({
   selector: 'app-session-detail',
-  imports: [CommonModule, FormsModule, RouterLink, DurationFormatPipe, StepTemplatePipe, WebvttEditor, SessionWebrtcPanel],
+  imports: [CommonModule, FormsModule, RouterLink, DurationFormatPipe, DurationInput, StepTemplatePipe, WebvttEditor, SessionWebrtcPanel],
   templateUrl: './session-detail.html',
   styleUrl: './session-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -50,6 +52,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
   private sectionService = inject(ProtocolSectionService);
   private stepService = inject(ProtocolStepService);
   private stepReagentService = inject(StepReagentService);
+  private stepVariationService = inject(StepVariationService);
   private stepAnnotationService = inject(StepAnnotationService);
   private instrumentUsageStepAnnotationService = inject(InstrumentUsageStepAnnotationService);
   private instrumentUsageService = inject(InstrumentUsageService);
@@ -205,6 +208,26 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
     if (!step) return [];
     return this.stepReagents().get(step.id) || [];
   });
+
+  stepVariations = signal<Map<number, StepVariation[]>>(new Map());
+  variationFormStepId = signal<number | null>(null);
+  variationFormOpen = computed(() => {
+    const step = this.currentStep();
+    return !!step && this.variationFormStepId() === step.id;
+  });
+  variationDescription = signal('');
+  variationDuration = signal(0);
+  savingVariation = signal(false);
+
+  currentStepVariations = computed(() => {
+    const step = this.currentStep();
+    if (!step) return [];
+    return this.stepVariations().get(step.id) || [];
+  });
+
+  canSaveVariation = computed(() =>
+    !this.savingVariation() && this.variationDescription().trim().length > 0 && this.variationDuration() >= 0
+  );
 
   currentStepReagentActions = computed(() => {
     const step = this.currentStep();
@@ -574,25 +597,20 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
 
   loadAllSteps(sections: ProtocolSection[]): void {
     this.loadingSteps.set(true);
-    const stepRequests = sections.map(section =>
-      this.stepService.getProtocolSteps({
-        stepSection: section.id,
-        ordering: 'order'
-      })
-    );
+    const protocolId = sections[0].protocol;
 
-    forkJoin(stepRequests).subscribe({
-      next: (responses) => {
-        const stepsMap = new Map<number, ProtocolStep[]>();
-        responses.forEach((response, index) => {
-          if (response) {
-            stepsMap.set(sections[index].id, response.results);
-            response.results.forEach(step => {
-              this.loadStepReagents(step.id);
-              this.loadReagentActions(step.id);
-            });
+    fetchAllPages((limit, offset) =>
+      this.stepService.getProtocolSteps({ protocol: protocolId, ordering: 'order', limit, offset })
+    ).subscribe({
+      next: (protocolSteps) => {
+        const stepsMap = new Map<number, ProtocolStep[]>(sections.map(section => [section.id, []]));
+        protocolSteps.forEach(step => {
+          if (step.stepSection != null) {
+            stepsMap.get(step.stepSection)?.push(step);
           }
         });
+        this.loadProtocolStepReagents(protocolId);
+        this.loadSessionReagentActions();
         this.steps.set(stepsMap);
         this.loadingSteps.set(false);
         this.currentStepIndex.set(0);
@@ -605,6 +623,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
         this.initializeTimers();
         this.loadTimersFromBackend();
         this.loadStepAnnotations();
+        this.loadSessionVariations();
       },
       error: (err) => {
         this.toastService.error('Failed to load steps');
@@ -613,14 +632,97 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  loadStepReagents(stepId: number): void {
-    this.stepReagentService.getReagentsByStep(stepId).subscribe({
-      next: (response) => {
+  loadSessionVariations(): void {
+    const sessionId = this.session()?.id;
+    if (!sessionId) return;
+    fetchAllPages((limit, offset) =>
+      this.stepVariationService.getStepVariations({ session: sessionId, limit, offset })
+    ).subscribe({
+      next: (variations) => {
+        this.stepVariations.set(this.groupByStep(variations));
+      },
+      error: () => {
+        this.toastService.error('Failed to load step variations');
+      }
+    });
+  }
+
+  loadProtocolStepReagents(protocolId: number): void {
+    fetchAllPages((limit, offset) => this.stepReagentService.getReagentsByProtocol(protocolId, limit, offset)).subscribe({
+      next: (reagents) => {
         const reagentsMap = new Map(this.stepReagents());
-        reagentsMap.set(stepId, response.results);
+        this.groupByStep(reagents).forEach((stepReagents, stepId) => reagentsMap.set(stepId, stepReagents));
         this.stepReagents.set(reagentsMap);
       },
       error: () => {
+        this.toastService.error('Failed to load step reagents');
+      }
+    });
+  }
+
+  loadSessionReagentActions(): void {
+    const sessionId = this.session()?.id;
+    if (!sessionId) return;
+    fetchAllPages((limit, offset) =>
+      this.reagentActionService.getReagentActions({ session: sessionId, limit, offset })
+    ).subscribe({
+      next: (actions) => {
+        this.reagentActions.set(this.groupByStep(actions.filter(action => action.step != null) as (ReagentAction & { step: number })[]));
+        actions.forEach(action => {
+          if (action.reagent) {
+            this.loadStoredReagentMetadata(action.reagent);
+            this.loadStoredReagent(action.reagent);
+          }
+        });
+      },
+      error: () => {
+        this.toastService.error('Failed to load reagent bookings');
+      }
+    });
+  }
+
+  private groupByStep<T extends { step: number }>(items: T[]): Map<number, T[]> {
+    const grouped = new Map<number, T[]>();
+    items.forEach(item => grouped.set(item.step, [...(grouped.get(item.step) || []), item]));
+    return grouped;
+  }
+
+  openVariationForm(): void {
+    this.variationDescription.set('');
+    this.variationDuration.set(this.currentStep()?.stepDuration || 0);
+    this.variationFormStepId.set(this.currentStep()?.id ?? null);
+  }
+
+  closeVariationForm(): void {
+    this.variationFormStepId.set(null);
+  }
+
+  saveVariation(): void {
+    const step = this.currentStep();
+    const sessionId = this.session()?.id;
+    if (!step || !sessionId || !this.variationFormOpen() || !this.canSaveVariation()) return;
+    if (!this.canEditSession()) {
+      this.toastService.error(this.denied);
+      return;
+    }
+    this.savingVariation.set(true);
+    this.stepVariationService.createStepVariation({
+      step: step.id,
+      session: sessionId,
+      variationDescription: this.variationDescription().trim(),
+      variationDuration: this.variationDuration()
+    }).subscribe({
+      next: (variation) => {
+        const variationsMap = new Map(this.stepVariations());
+        variationsMap.set(variation.step, [...(variationsMap.get(variation.step) || []), variation]);
+        this.stepVariations.set(variationsMap);
+        this.savingVariation.set(false);
+        this.variationFormStepId.set(null);
+        this.toastService.success('Variation added');
+      },
+      error: () => {
+        this.savingVariation.set(false);
+        this.toastService.error('Failed to add variation');
       }
     });
   }
@@ -700,7 +802,7 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
 
   updateSelectedSectionByStep(step: ProtocolStep): void {
     const sectionsList = this.sections();
-    const stepSectionId = step.stepSection ? parseInt(step.stepSection, 10) : null;
+    const stepSectionId = step.stepSection ?? null;
     const sectionIndex = sectionsList.findIndex(s => s.id === stepSectionId);
     if (sectionIndex >= 0) {
       this.selectedSectionIndex.set(sectionIndex);

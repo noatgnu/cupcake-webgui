@@ -257,6 +257,73 @@
                     }
                   </div>
 
+                  <div class="step-variations mb-4" data-testid="step-variations">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <h5 class="text-muted mb-0">
+                        <i class="bi bi-signpost-split me-2"></i>Variations
+                      </h5>
+                      @if (!variationFormOpen()) {
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-primary"
+                          data-testid="add-variation"
+                          (click)="openVariationForm()"
+                          [disabled]="!canEditSession()"
+                          [title]="canEditSession() ? 'Record how this step was done differently in this session' : denied">
+                          <i class="bi bi-plus-lg me-1"></i>Add variation
+                        </button>
+                      }
+                    </div>
+                    @if (currentStepVariations().length > 0) {
+                      <ul class="list-group mb-2">
+                        @for (variation of currentStepVariations(); track variation.id) {
+                          <li class="list-group-item d-flex justify-content-between align-items-start" [attr.data-testid]="'step-variation-' + variation.id">
+                            <span>{{ variation.variationDescription }}</span>
+                            <span class="badge text-bg-secondary ms-2">
+                              <i class="bi bi-clock me-1"></i>{{ variation.variationDuration | durationFormat }}
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    } @else if (!variationFormOpen()) {
+                      <div class="text-muted small">No variations recorded for this step in this session.</div>
+                    }
+                    @if (variationFormOpen()) {
+                      <div class="border rounded p-3" data-testid="variation-form">
+                        <div class="mb-3">
+                          <label class="form-label" for="variationDescription">What was different</label>
+                          <textarea
+                            id="variationDescription"
+                            name="variationDescription"
+                            class="form-control"
+                            rows="2"
+                            data-testid="variation-description"
+                            placeholder="For example: grown at 30 °C instead of 37 °C"
+                            [ngModel]="variationDescription()"
+                            (ngModelChange)="variationDescription.set($event)"></textarea>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label">Duration</label>
+                          <app-duration-input
+                            name="variationDuration"
+                            data-testid="variation-duration"
+                            [ngModel]="variationDuration()"
+                            (ngModelChange)="variationDuration.set($event)"></app-duration-input>
+                          <div class="form-text">Values roll over, so 90 minutes is saved as 1h 30m.</div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeVariationForm()">Cancel</button>
+                          <button type="button" class="btn btn-sm btn-primary" data-testid="save-variation" (click)="saveVariation()" [disabled]="!canSaveVariation()">
+                            @if (savingVariation()) {
+                              <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            Save variation
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+
                   <div class="step-description mb-4">
                     <h5 class="text-muted mb-3">Instructions</h5>
                     <div class="step-description-content border rounded p-3" [innerHTML]="(currentStep()!.stepDescription | stepTemplate:currentStepReagents()) || '<em class=text-muted>No instructions provided</em>'">
