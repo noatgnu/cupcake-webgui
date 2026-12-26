@@ -1,0 +1,150 @@
+<div class="d-flex flex-column flex-grow-1" style="min-height: 0;" data-testid="session-notes">
+  <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
+    @if (notes().length > 0) {
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="hideScratchedSessionNotes" [checked]="hideScratched()" (change)="hideScratched.set(!hideScratched())">
+        <label class="form-check-label text-muted small" for="hideScratchedSessionNotes">Hide scratched</label>
+      </div>
+    } @else {
+      <span></span>
+    }
+    <button
+      class="btn btn-primary btn-sm text-nowrap"
+      data-testid="add-session-note"
+      (click)="openAddModal()"
+      [disabled]="uploading() || !canEdit()"
+      [title]="canEdit() ? 'Add session note' : denied">
+      <i class="bi bi-journal-plus me-1"></i>Add note
+    </button>
+  </div>
+
+  <div class="p-3 flex-grow-1" style="overflow-y: auto; min-height: 0;">
+    @if (uploading()) {
+      <div class="alert alert-info py-2 small">
+        <div class="d-flex justify-content-between mb-1">
+          <span>Uploading note...</span>
+          <span>{{ uploadProgress() }}%</span>
+        </div>
+        <div class="progress" style="height: 4px;">
+          <div class="progress-bar" role="progressbar" [style.width.%]="uploadProgress()"></div>
+        </div>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="text-center p-3">
+        <div class="spinner-border spinner-border-sm text-primary" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+      </div>
+    } @else if (visibleNotes().length === 0) {
+      <div class="text-center text-muted small p-3">
+        Notes about the whole session, not a single step, appear here.
+      </div>
+    } @else {
+      @for (note of visibleNotes(); track note.id) {
+        <div class="session-note border-bottom pb-3 mb-3" [attr.data-testid]="'session-note-' + note.id">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="d-flex align-items-center gap-2 small">
+              <i [class]="typeIcon(note.annotationType)"></i>
+              <span class="fw-semibold">{{ typeLabel(note.annotationType) }}</span>
+              @if (isTranscribing(note)) {
+                <span class="badge bg-info" data-testid="session-note-transcribing">
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Transcribing...
+                </span>
+              }
+            </div>
+            <div class="btn-group btn-group-sm">
+              @if (canTranscribe(note)) {
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  data-testid="retranscribe-session-note"
+                  (click)="retranscribe(note)"
+                  [disabled]="!canRetranscribe(note) || isTranscribing(note)"
+                  [title]="retranscribeTitle(note)">
+                  <i class="bi bi-arrow-repeat"></i>
+                </button>
+              }
+              @if (note.fileUrl) {
+                <a class="btn btn-outline-primary" [href]="note.fileUrl" download title="Download">
+                  <i class="bi bi-download"></i>
+                </a>
+              }
+              <button
+                type="button"
+                class="btn btn-outline-secondary"
+                data-testid="scratch-session-note"
+                (click)="toggleScratch(note)"
+                [class.active]="note.scratched"
+                [disabled]="!canEdit()"
+                [title]="canEdit() ? 'Scratch off' : denied">
+                <i class="bi bi-eraser"></i>
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-danger"
+                data-testid="delete-session-note"
+                (click)="deleteNote(note)"
+                [disabled]="!canEdit()"
+                [title]="canEdit() ? 'Delete session note' : denied">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+
+          <div [style.opacity]="note.scratched ? 0.5 : 1">
+            @if (note.annotationType === AnnotationType.Image && note.fileUrl) {
+              <img [src]="note.fileUrl" class="img-fluid rounded mb-2" alt="Session note image" style="max-height: 240px;">
+            }
+            @if (note.annotationType === AnnotationType.Video && note.fileUrl) {
+              <video controls class="w-100 rounded mb-2" style="max-height: 240px;" controlsList="nodownload">
+                <source [src]="note.fileUrl">
+              </video>
+            }
+            @if (note.annotationType === AnnotationType.Audio && note.fileUrl) {
+              <audio controls class="w-100 mb-2" controlsList="nodownload">
+                <source [src]="note.fileUrl">
+              </audio>
+            }
+            @if (note.annotationText) {
+              <p class="mb-2 small session-note-text" [class.text-decoration-line-through]="note.scratched">{{ note.annotationText }}</p>
+            }
+            @if (note.transcription) {
+              <div class="border rounded p-2 mb-2">
+                <div class="text-muted small mb-1">
+                  <i class="bi bi-file-text me-1"></i>Transcription
+                  @if (note.language) {
+                    <span class="badge bg-secondary ms-1">{{ note.language }}</span>
+                  }
+                </div>
+                <app-webvtt-editor
+                  [vttContent]="note.transcription"
+                  [editable]="canEdit()"
+                  (contentChanged)="saveTranscription(note, 'transcription', $event)">
+                </app-webvtt-editor>
+              </div>
+            }
+            @if (note.translation) {
+              <div class="border rounded p-2 mb-2">
+                <div class="text-muted small mb-1"><i class="bi bi-translate me-1"></i>Translation</div>
+                <app-webvtt-editor
+                  [vttContent]="note.translation"
+                  [editable]="canEdit()"
+                  (contentChanged)="saveTranscription(note, 'translation', $event)">
+                </app-webvtt-editor>
+              </div>
+            }
+          </div>
+
+          <div class="text-muted small">
+            {{ note.createdAt | date: 'medium' }}
+            @if (note.annotationOwnerUsername) {
+              · {{ note.annotationOwnerUsername }}
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>

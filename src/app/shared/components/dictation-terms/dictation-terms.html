@@ -1,0 +1,94 @@
+<div class="dictation-terms" [attr.data-testid]="'dictation-terms-' + scope()">
+  @if (canAdd()) {
+    <form class="row g-2 align-items-end mb-3" (ngSubmit)="addTerm()">
+      <div class="col-sm-5">
+        <label class="form-label small text-muted mb-1" [for]="'new-term-' + scope()">Term</label>
+        <input
+          class="form-control form-control-sm"
+          [id]="'new-term-' + scope()"
+          name="newText"
+          data-testid="new-dictation-term"
+          placeholder="e.g. RAB8A, Superdex 75"
+          [ngModel]="newText()"
+          (ngModelChange)="newText.set($event)">
+      </div>
+      <div class="col-sm-5">
+        <label class="form-label small text-muted mb-1" [for]="'new-spoken-' + scope()">Said as (optional)</label>
+        <input
+          class="form-control form-control-sm"
+          [id]="'new-spoken-' + scope()"
+          name="newSpokenForm"
+          data-testid="new-dictation-spoken-form"
+          placeholder="e.g. rab eight A"
+          [ngModel]="newSpokenForm()"
+          (ngModelChange)="newSpokenForm.set($event)">
+      </div>
+      <div class="col-sm-2 d-grid">
+        <button type="submit" class="btn btn-primary btn-sm" data-testid="add-dictation-term" [disabled]="!canSubmitNew()">Add</button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <div class="text-center p-2">
+      <div class="spinner-border spinner-border-sm text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+    </div>
+  } @else if (terms().length === 0) {
+    <p class="text-muted small mb-2">No dictation terms yet.</p>
+  } @else {
+    <ul class="list-group mb-2">
+      @for (term of terms(); track term.id) {
+        <li class="list-group-item" [attr.data-testid]="'dictation-term-' + term.id">
+          @if (editingId() === term.id) {
+            <form class="row g-2 align-items-center" (ngSubmit)="saveEdit(term)">
+              <div class="col-sm-5">
+                <input class="form-control form-control-sm" name="editText" aria-label="Term"
+                  [ngModel]="editText()" (ngModelChange)="editText.set($event)">
+              </div>
+              <div class="col-sm-4">
+                <input class="form-control form-control-sm" name="editSpokenForm" aria-label="Said as" placeholder="Said as (optional)"
+                  [ngModel]="editSpokenForm()" (ngModelChange)="editSpokenForm.set($event)">
+              </div>
+              <div class="col-sm-3 d-flex gap-1 justify-content-end">
+                <button type="submit" class="btn btn-primary btn-sm" data-testid="save-dictation-term" [disabled]="!editText().trim() || saving()">Save</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancelEdit()">Cancel</button>
+              </div>
+            </form>
+          } @else {
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <span class="fw-semibold">{{ term.text }}</span>
+                @if (term.spokenForm) {
+                  <span class="text-muted small ms-2">said as "{{ term.spokenForm }}"</span>
+                }
+                @if (showOwner() && term.ownerUsername) {
+                  <div class="text-muted small">Added by {{ term.ownerUsername }}</div>
+                }
+              </div>
+              <div class="btn-group btn-group-sm flex-shrink-0">
+                <button type="button" class="btn btn-outline-secondary" data-testid="edit-dictation-term"
+                  (click)="startEdit(term)" [disabled]="!term.canEdit"
+                  [title]="term.canEdit ? 'Edit ' + term.text : noPermissionMessage()"
+                  [attr.aria-label]="'Edit ' + term.text">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger" data-testid="remove-dictation-term"
+                  (click)="removeTerm(term)" [disabled]="!term.canEdit"
+                  [title]="term.canEdit ? 'Remove ' + term.text : noPermissionMessage()"
+                  [attr.aria-label]="'Remove ' + term.text">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (footer()) {
+    <p class="text-muted small mb-0">{{ footer() }}</p>
+  }
+</div>

@@ -175,7 +175,8 @@ export class SessionDetailPage {
 
   async exportSessionHtml(): Promise<Download> {
     const downloadPromise = this.page.context().waitForEvent("download", { timeout: 30000 });
-    await this.page.getByTitle("Export session with all protocols and annotations as HTML").click();
+    await this.page.getByTestId("session-export-menu").click();
+    await this.page.getByTestId("export-session-html").click();
     return downloadPromise;
   }
 

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
@@ -76,6 +76,17 @@ describe('AnnotationModal', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('offers booking and calculators only for step annotations', () => {
+    const modeIds = () => Array.from(fixture.nativeElement.querySelectorAll('input[name="annotationMode"]')).map((el: any) => el.id);
+    expect(modeIds()).toContain('modeBook');
+
+    component.allowStepModes = false;
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+
+    expect(modeIds()).toEqual(['modeText', 'modeUpload', 'modeRecord', 'modeSketch']);
   });
 
   it('should default annotationMode to text', () => {

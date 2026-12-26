@@ -160,7 +160,8 @@ def test_sharing_a_session_and_exporting_it(owner_cupcake, lab, api_url):
     tab.open(f"protocols/sessions/{session['id']}", "app-session-detail", RAB10_STEP)
     with tab.page.expect_response(lambda response: "export" in response.url and response.request.method == "GET",
                                   timeout=120000) as exported:
-        tab.page.locator("button[title='Export session with all protocols and annotations as HTML']").first.click()
+        tab.page.get_by_test_id("session-export-menu").click()
+        tab.page.get_by_test_id("export-session-html").click()
     link = exported.value.json()
     download = link.get("download_url") or link.get("downloadUrl")
     assert download, f"the export gave no download address: {link}"

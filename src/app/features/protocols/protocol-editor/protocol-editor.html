@@ -15,6 +15,14 @@
         </div>
         <div class="d-flex gap-2">
           <button
+            class="btn btn-outline-secondary btn-sm"
+            data-testid="open-dictation-terms"
+            (click)="openDictationTerms()"
+            [disabled]="!protocol()">
+            <i class="bi bi-chat-square-text me-1"></i>
+            Dictation terms
+          </button>
+          <button
             class="btn btn-outline-secondary btn-sm export-protocols-io"
             (click)="exportToProtocolsIO()"
             [disabled]="!protocol()">

@@ -29,20 +29,22 @@
         <i class="bi bi-pencil me-1"></i>Sketch
       </label>
 
-      <input type="radio" class="btn-check" name="annotationMode" id="modeBook" value="book" [(ngModel)]="annotationMode">
-      <label class="btn btn-outline-primary" for="modeBook">
-        <i class="bi bi-calendar-check me-1"></i>Book
-      </label>
+      @if (allowStepModes) {
+        <input type="radio" class="btn-check" name="annotationMode" id="modeBook" value="book" [(ngModel)]="annotationMode">
+        <label class="btn btn-outline-primary" for="modeBook">
+          <i class="bi bi-calendar-check me-1"></i>Book
+        </label>
 
-      <input type="radio" class="btn-check" name="annotationMode" id="modeCalculator" value="calculator" [(ngModel)]="annotationMode">
-      <label class="btn btn-outline-primary" for="modeCalculator">
-        <i class="bi bi-calculator me-1"></i>Calc
-      </label>
+        <input type="radio" class="btn-check" name="annotationMode" id="modeCalculator" value="calculator" [(ngModel)]="annotationMode">
+        <label class="btn btn-outline-primary" for="modeCalculator">
+          <i class="bi bi-calculator me-1"></i>Calc
+        </label>
 
-      <input type="radio" class="btn-check" name="annotationMode" id="modeMolarity" value="molarity" [(ngModel)]="annotationMode">
-      <label class="btn btn-outline-primary" for="modeMolarity">
-        <i class="bi bi-calculator-fill me-1"></i>Molarity
-      </label>
+        <input type="radio" class="btn-check" name="annotationMode" id="modeMolarity" value="molarity" [(ngModel)]="annotationMode">
+        <label class="btn btn-outline-primary" for="modeMolarity">
+          <i class="bi bi-calculator-fill me-1"></i>Molarity
+        </label>
+      }
     </div>
   </div>
 
@@ -57,7 +59,7 @@
         placeholder="Enter your annotation text here..."
         required></textarea>
       <div class="form-text">
-        Add notes, observations, or any relevant information about this step
+        Add notes, observations, or any relevant information about {{ allowStepModes ? 'this step' : 'the whole session' }}
       </div>
     </div>
   } @else if (annotationMode === 'upload') {

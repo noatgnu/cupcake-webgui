@@ -2,7 +2,7 @@ import { Component, inject, OnInit, signal, computed, OnDestroy, AfterViewInit, 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem } from '@ng-bootstrap/ng-bootstrap';
 import { HttpClient } from '@angular/common/http';
 import { SessionService, ProtocolService, ProtocolSectionService, ProtocolStepService, StepReagentService, StepAnnotationService, TimeKeeperService, AnnotationChunkedUploadService, CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService, StepVariationService } from '@noatgnu/cupcake-red-velvet';
 import type { Session, ProtocolModel, ProtocolSection, ProtocolStep, StepReagent, StepVariation, StepAnnotation, TimeKeeper, TimeKeeperStartedEvent, TimeKeeperStoppedEvent, TimeKeeperUpdatedEvent, TranscriptionStartedEvent, TranscriptionCompletedEvent, TranscriptionFailedEvent } from '@noatgnu/cupcake-red-velvet';
@@ -18,6 +18,7 @@ import { SessionDateEditModal } from '../session-date-edit-modal/session-date-ed
 import { ReagentBookingModal } from '../reagent-booking-modal/reagent-booking-modal';
 import { WebvttEditor } from '../webvtt-editor/webvtt-editor';
 import { SessionWebrtcPanel } from '../session-webrtc-panel/session-webrtc-panel';
+import { SessionNotesPanel } from '../session-notes-panel/session-notes-panel';
 import { PeerRole } from '@noatgnu/cupcake-mint-chocolate';
 import { forkJoin, Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
@@ -35,7 +36,7 @@ interface MolarityHistoryData {
 
 @Component({
   selector: 'app-session-detail',
-  imports: [CommonModule, FormsModule, RouterLink, DurationFormatPipe, DurationInput, StepTemplatePipe, WebvttEditor, SessionWebrtcPanel],
+  imports: [CommonModule, FormsModule, RouterLink, DurationFormatPipe, DurationInput, StepTemplatePipe, WebvttEditor, SessionWebrtcPanel, SessionNotesPanel, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem],
   templateUrl: './session-detail.html',
   styleUrl: './session-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -112,6 +113,8 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
   stepReagents = signal<Map<number, StepReagent[]>>(new Map());
   reagentActions = signal<Map<number, ReagentAction[]>>(new Map());
   stepAnnotations = signal<StepAnnotation[]>([]);
+  leftTab = signal<'sections' | 'notes'>('sections');
+  sessionNotesCount = signal(0);
   currentAnnotationIndex = signal(0);
   annotationsLimit = signal(10);
   annotationsOffset = signal(0);
@@ -1865,6 +1868,41 @@ export class SessionDetail implements OnInit, OnDestroy, AfterViewInit {
       error: (err) => {
         this.toastService.error('Failed to download file');
       }
+    });
+  }
+
+  isStaffUser = computed(() => {
+    const user = this.authService.currentUser();
+    return !!user && (user.isStaff || user.isSuperuser);
+  });
+
+  canTranscribeStepAnnotation(annotation: StepAnnotation): boolean {
+    return (annotation.annotationType === AnnotationType.Audio || annotation.annotationType === AnnotationType.Video) && !!annotation.fileUrl;
+  }
+
+  canRetranscribeStepAnnotation(annotation: StepAnnotation): boolean {
+    return this.isStaffUser() || (this.canEditSession() && !annotation.transcribed);
+  }
+
+  retranscribeStepTitle(annotation: StepAnnotation): string {
+    if (this.canRetranscribeStepAnnotation(annotation)) {
+      return annotation.transcribed ? 'Transcribe again' : 'Transcribe';
+    }
+    return this.canEditSession() ? 'Only staff can transcribe a recording again' : this.denied;
+  }
+
+  retranscribeStepAnnotation(annotation: StepAnnotation): void {
+    this.stepAnnotationService.retriggerTranscription(annotation.id).subscribe({
+      next: () => {
+        if (annotation.annotation) {
+          this.transcribingAnnotations.set(new Set(this.transcribingAnnotations()).add(annotation.annotation));
+        }
+        this.stepAnnotations.set(this.stepAnnotations().map(existing => existing.id === annotation.id
+          ? { ...existing, transcribed: false, transcription: undefined, translation: undefined, language: undefined }
+          : existing));
+        this.toastService.info('Transcription queued');
+      },
+      error: () => this.toastService.error('Failed to queue transcription')
     });
   }
 

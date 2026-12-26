@@ -228,6 +228,16 @@
 
             <div class="row mt-4">
               <div class="col-md-12">
+                <h5 class="border-bottom pb-2 mb-3">My Dictation Terms</h5>
+                <app-dictation-terms
+                  scope="global"
+                  footer="Your own terms, used when you dictate notes in the Cupcake apps and when your recordings are transcribed. Add terms to a project or protocol to share them with everyone working on it.">
+                </app-dictation-terms>
+              </div>
+            </div>
+
+            <div class="row mt-4">
+              <div class="col-md-12">
                 <h5 class="border-bottom pb-2 mb-3">Blocked Users</h5>
                 @if (blocks().length === 0) {
                   <div class="small text-muted">You have not blocked anyone.</div>

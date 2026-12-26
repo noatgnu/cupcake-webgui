@@ -5,10 +5,11 @@ import { RouterLink } from '@angular/router';
 import { AuthService, ToastService, User, UserManagementService, ThemeService } from '@noatgnu/cupcake-core';
 import { UserBlockService } from '@noatgnu/cupcake-mint-chocolate';
 import type { UserBlock } from '@noatgnu/cupcake-mint-chocolate';
+import { DictationTerms } from '../../../shared/components/dictation-terms/dictation-terms';
 
 @Component({
   selector: 'app-user-profile',
-  imports: [FormsModule, NgClass, RouterLink],
+  imports: [FormsModule, NgClass, RouterLink, DictationTerms],
   templateUrl: './user-profile.html',
   styleUrl: './user-profile.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

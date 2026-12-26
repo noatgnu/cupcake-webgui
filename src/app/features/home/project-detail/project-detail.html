@@ -98,4 +98,15 @@
       </div>
     }
   </div>
+
+  <div class="mt-4">
+    <h6 class="text-muted mb-2">
+      <i class="bi bi-chat-square-text me-2"></i>Dictation Terms
+    </h6>
+    <app-dictation-terms
+      scope="project"
+      [projectId]="project.id"
+      footer="Shared with everyone in this project and used for dictated notes and recording transcriptions in its sessions.">
+    </app-dictation-terms>
+  </div>
 </div>

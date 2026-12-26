@@ -4,10 +4,11 @@ import { Router } from '@angular/router';
 import { Project } from '@noatgnu/cupcake-red-velvet';
 import { InstrumentJobService, InstrumentJob } from '@noatgnu/cupcake-macaron';
 import { SessionService, Session } from '@noatgnu/cupcake-red-velvet';
+import { DictationTerms } from '../../../shared/components/dictation-terms/dictation-terms';
 
 @Component({
   selector: 'app-project-detail',
-  imports: [CommonModule],
+  imports: [CommonModule, DictationTerms],
   templateUrl: './project-detail.html',
   styleUrl: './project-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -10,7 +10,7 @@ import {
   SessionService, ProtocolService, ProtocolSectionService, ProtocolStepService,
   StepReagentService, StepAnnotationService, TimeKeeperService, AnnotationChunkedUploadService,
   CCRVNotificationWebSocketService, InstrumentUsageStepAnnotationService, TimeKeeperWebSocketService,
-  StepVariationService
+  StepVariationService, SessionAnnotationService
 } from '@noatgnu/cupcake-red-velvet';
 import { InstrumentUsageService, ReagentActionService, InstrumentService, ReagentService, ActionType } from '@noatgnu/cupcake-macaron';
 import type { ReagentAction } from '@noatgnu/cupcake-macaron';
@@ -30,7 +30,7 @@ describe('SessionDetail', () => {
     const mockStepService = jasmine.createSpyObj('ProtocolStepService', ['getProtocolStep', 'getProtocolSteps']);
     const mockStepReagentService = jasmine.createSpyObj('StepReagentService', ['getStepReagents', 'getReagentsByProtocol']);
     mockStepVariationService = jasmine.createSpyObj('StepVariationService', ['getStepVariations', 'createStepVariation']);
-    const mockStepAnnotationService = jasmine.createSpyObj('StepAnnotationService', ['getStepAnnotations']);
+    const mockStepAnnotationService = jasmine.createSpyObj('StepAnnotationService', ['getStepAnnotations', 'retriggerTranscription']);
     const mockInstrumentUsageStepAnnotationService = jasmine.createSpyObj('InstrumentUsageStepAnnotationService', ['getLinks']);
     const mockInstrumentUsageService = jasmine.createSpyObj('InstrumentUsageService', ['getInstrumentUsage', 'createInstrumentUsage']);
     const mockInstrumentService = jasmine.createSpyObj('InstrumentService', ['getInstruments']);
@@ -40,6 +40,8 @@ describe('SessionDetail', () => {
     const mockAnnotationUploadService = jasmine.createSpyObj('AnnotationChunkedUploadService', ['uploadChunk']);
     const mockToastService = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'show']);
     const mockModalService = jasmine.createSpyObj('NgbModal', ['open']);
+    const mockSessionAnnotationService = jasmine.createSpyObj('SessionAnnotationService', ['getSessionAnnotations']);
+    mockSessionAnnotationService.getSessionAnnotations.and.returnValue(of({ count: 0, results: [] }));
 
     const mockAuthService = jasmine.createSpyObj('AuthService', ['getAccessToken', 'logout'], {
       currentUser: signal(null)
@@ -83,6 +85,7 @@ describe('SessionDetail', () => {
         { provide: StepReagentService, useValue: mockStepReagentService },
         { provide: StepVariationService, useValue: mockStepVariationService },
         { provide: StepAnnotationService, useValue: mockStepAnnotationService },
+        { provide: SessionAnnotationService, useValue: mockSessionAnnotationService },
         { provide: InstrumentUsageStepAnnotationService, useValue: mockInstrumentUsageStepAnnotationService },
         { provide: InstrumentUsageService, useValue: mockInstrumentUsageService },
         { provide: InstrumentService, useValue: mockInstrumentService },
@@ -286,6 +289,42 @@ describe('SessionDetail', () => {
       component.saveVariation();
 
       expect(mockStepVariationService.createStepVariation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('transcribing a step recording again', () => {
+    const recording = { id: 21, annotation: 210, annotationType: 'audio', fileUrl: '/media/a.m4a', transcribed: true, transcription: 'WEBVTT', order: 0 } as any;
+
+    function signIn(user: any): void {
+      (TestBed.inject(AuthService).currentUser as any).set(user);
+    }
+
+    it('offers it only for audio and video with a file', () => {
+      expect(component.canTranscribeStepAnnotation(recording)).toBeTrue();
+      expect(component.canTranscribeStepAnnotation({ ...recording, annotationType: 'image' })).toBeFalse();
+      expect(component.canTranscribeStepAnnotation({ ...recording, fileUrl: undefined })).toBeFalse();
+    });
+
+    it('lets only staff transcribe a recording that already has a transcription', () => {
+      component.session.set({ id: 48, owner: 5, editors: [] } as any);
+      signIn({ id: 5, isStaff: false, isSuperuser: false });
+      expect(component.canRetranscribeStepAnnotation(recording)).toBeFalse();
+      expect(component.canRetranscribeStepAnnotation({ ...recording, transcribed: false })).toBeTrue();
+
+      signIn({ id: 9, isStaff: true, isSuperuser: false });
+      expect(component.canRetranscribeStepAnnotation(recording)).toBeTrue();
+    });
+
+    it('queues it and clears the old transcription', () => {
+      const stepAnnotations = TestBed.inject(StepAnnotationService) as jasmine.SpyObj<StepAnnotationService>;
+      stepAnnotations.retriggerTranscription.and.returnValue(of({ message: 'queued', annotationId: 210 }));
+      component.stepAnnotations.set([recording]);
+
+      component.retranscribeStepAnnotation(recording);
+
+      expect(stepAnnotations.retriggerTranscription).toHaveBeenCalledWith(21);
+      expect(component.stepAnnotations()[0].transcription).toBeUndefined();
+      expect(component.isTranscribing(recording)).toBeTrue();
     });
   });
 });

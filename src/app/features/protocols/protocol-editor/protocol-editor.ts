@@ -14,6 +14,7 @@ import { StepCreateModal } from '../step-create-modal/step-create-modal';
 import { StepEditModal } from '../step-edit-modal/step-edit-modal';
 import { StepReagentModal } from '../step-reagent-modal/step-reagent-modal';
 import { SessionCreateModal } from '../session-create-modal/session-create-modal';
+import { DictationTermsModal } from '../dictation-terms-modal/dictation-terms-modal';
 
 @Component({
   selector: 'app-protocol-editor',
@@ -107,6 +108,16 @@ export class ProtocolEditor implements OnInit {
         this.router.navigate(['/protocols']);
       }
     });
+  }
+
+  openDictationTerms(): void {
+    const protocol = this.protocol();
+    if (!protocol) {
+      return;
+    }
+    const modalRef = this.modalService.open(DictationTermsModal, { size: 'lg' });
+    modalRef.componentInstance.protocolId = protocol.id;
+    modalRef.componentInstance.canEdit = this.canEdit();
   }
 
   exportToProtocolsIO(): void {

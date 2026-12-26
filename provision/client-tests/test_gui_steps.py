@@ -184,7 +184,7 @@ def test_writing_a_protocol_and_running_it_as_a_session(owner_cupcake, lab, api_
         expect(tab.page.get_by_text("Transfer the selected colony").filter(visible=True).first).to_be_visible()
         tab.step("protocol-09-session", "The session, showing the first step to carry out")
 
-        tab.page.get_by_role("button", name="Add Annotation").first.click()
+        tab.page.get_by_role("button", name=re.compile(r"\bAdd\s*$")).filter(visible=True).first.click()
         dialog = modal(tab)
         dialog.locator("#textAnnotation").fill("Selected an isolated colony. Labelled the flask Rab10-01.")
         tab.step("protocol-10-note", "Writing a note on the step")

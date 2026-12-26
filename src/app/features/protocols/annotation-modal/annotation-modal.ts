@@ -31,6 +31,7 @@ export class AnnotationModal implements OnInit {
 
   stepAnnotation?: StepAnnotation;
   stepId!: number;
+  allowStepModes = true;
 
   annotationMode: 'text' | 'upload' | 'record' | 'book' | 'calculator' | 'molarity' | 'sketch' = 'text';
   selectedFile = signal<File | null>(null);
