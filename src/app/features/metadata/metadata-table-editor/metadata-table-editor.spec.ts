@@ -58,6 +58,58 @@ describe('MetadataTableEditor', () => {
     expect(component).toBeTruthy();
   });
 
+  it('sends no import scope for tables outside a job', () => {
+    component.jobId = null;
+    expect(component.effectiveImportType()).toBeUndefined();
+  });
+
+  it('limits a submitter\'s job import to submitter columns', () => {
+    component.jobId = 8;
+    component.canEditStaffOnly = false;
+    component.importScope.set('both');
+    expect(component.effectiveImportType()).toBe('user_metadata');
+  });
+
+  it('lets core staff choose the job import scope', () => {
+    component.jobId = 8;
+    component.canEditStaffOnly = true;
+    expect(component.effectiveImportType()).toBe('both');
+    component.importScope.set('user_metadata');
+    expect(component.effectiveImportType()).toBe('user_metadata');
+  });
+
+  describe('naming Cupcake in an SDRF export', () => {
+    const preference = 'cupcake.sdrfExport.includeAnnotationTool';
+    let queueSdrfExport: jasmine.Spy;
+
+    beforeEach(() => {
+      localStorage.removeItem(preference);
+      queueSdrfExport = (TestBed.inject(AsyncTaskUIService) as jasmine.SpyObj<AsyncTaskUIService>).queueSdrfExport;
+      queueSdrfExport.and.returnValue(of({ taskId: 'export-1' } as any));
+      component.table.set({ id: 7, name: 'HEp-3 dormancy', canEdit: true, sampleCount: 13, columns: [], samplePools: [] } as any);
+    });
+
+    afterEach(() => localStorage.removeItem(preference));
+
+    it('leaves the tool out by default', () => {
+      component.exportToSdrf('sdrf');
+      expect(queueSdrfExport.calls.mostRecent().args[0].includeAnnotationTool).toBeFalse();
+    });
+
+    it('asks for the tool once switched on and remembers the choice', () => {
+      component.setIncludeAnnotationTool(true);
+      component.exportToSdrf('sdrf');
+      expect(queueSdrfExport.calls.mostRecent().args[0].includeAnnotationTool).toBeTrue();
+      expect(localStorage.getItem(preference)).toBe('true');
+    });
+
+    it('starts from the remembered choice', () => {
+      localStorage.setItem(preference, 'true');
+      const next = TestBed.createComponent(MetadataTableEditor).componentInstance;
+      expect(next.includeAnnotationTool()).toBeTrue();
+    });
+  });
+
   it('table signal starts as null', () => {
     expect(component.table()).toBeNull();
   });

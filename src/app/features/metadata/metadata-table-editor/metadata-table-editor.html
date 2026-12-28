@@ -113,6 +113,30 @@
               <h6 class="dropdown-header">
                 <i class="bi bi-info-circle me-1"></i>Max file size: {{ maxUploadSizeText() }}
               </h6>
+              @if (jobId && canEditStaffOnly) {
+                <div class="px-3 py-1" (click)="$event.stopPropagation()">
+                  <div class="small text-muted mb-1">Columns to Import</div>
+                  <div class="btn-group btn-group-sm w-100" role="group" aria-label="Columns to Import">
+                    <button
+                      type="button"
+                      class="btn"
+                      [class.btn-primary]="importScope() === 'both'"
+                      [class.btn-outline-primary]="importScope() !== 'both'"
+                      (click)="importScope.set('both')">
+                      All columns
+                    </button>
+                    <button
+                      type="button"
+                      class="btn"
+                      [class.btn-primary]="importScope() === 'user_metadata'"
+                      [class.btn-outline-primary]="importScope() !== 'user_metadata'"
+                      (click)="importScope.set('user_metadata')">
+                      Submitter columns
+                    </button>
+                  </div>
+                </div>
+                <div class="dropdown-divider"></div>
+              }
               <button class="dropdown-item" (click)="triggerSdrfFileInput()">
                 <i class="bi bi-file-earmark-text me-2"></i>Import SDRF
               </button>
@@ -134,6 +158,20 @@
               <i class="bi bi-download"></i>
             </button>
             <div class="dropdown-menu" ngbDropdownMenu>
+              <div class="px-3 py-1" (click)="$event.stopPropagation()">
+                <div class="form-check form-switch mb-0">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                    id="includeAnnotationTool"
+                    [checked]="includeAnnotationTool()"
+                    (change)="setIncludeAnnotationTool($any($event.target).checked)">
+                  <label class="form-check-label small text-nowrap" for="includeAnnotationTool">Name Cupcake in the SDRF</label>
+                </div>
+                <div class="small text-muted text-nowrap">Fills comment[sdrf annotation tool]</div>
+              </div>
+              <div class="dropdown-divider"></div>
               <button class="dropdown-item" (click)="exportToSdrf('sdrf')">
                 <i class="bi bi-file-earmark-text me-2"></i>Export as SDRF
               </button>

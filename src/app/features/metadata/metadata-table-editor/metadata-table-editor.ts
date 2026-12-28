@@ -32,6 +32,8 @@ import {
 } from '@noatgnu/cupcake-vanilla';
 import { ToastService, MetadataExportRequest, MetadataValidationConfig, SiteConfigService, ConfirmDialogService } from '@noatgnu/cupcake-core';
 
+const ANNOTATION_TOOL_PREFERENCE = 'cupcake.sdrfExport.includeAnnotationTool';
+
 @Component({
   selector: 'app-metadata-table-editor',
   standalone: true,
@@ -60,6 +62,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
   pageSize = signal(10);
   columnFilter = signal('');
   staffOnlyFilter = signal<'all' | 'user' | 'staff'>('all');
+  importScope = signal<'both' | 'user_metadata'>('both');
+  includeAnnotationTool = signal(localStorage.getItem(ANNOTATION_TOOL_PREFERENCE) === 'true');
   selectedColumnIds = signal<Set<number>>(new Set());
 
   userColumns = computed(() => {
@@ -598,6 +602,11 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
     });
   }
 
+  effectiveImportType(): 'both' | 'user_metadata' | undefined {
+    if (this.jobId == null) return undefined;
+    return this.canEditStaffOnly ? this.importScope() : 'user_metadata';
+  }
+
   triggerSdrfFileInput(): void {
     this.sdrfFileInput.nativeElement.click();
   }
@@ -632,6 +641,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
           metadataTableId: this.tableId,
           createPools: true,
           replaceExisting: false,
+          importType: this.effectiveImportType(),
           onProgress: (_progress: number) => {}
         }
       ).subscribe({
@@ -683,6 +693,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
           metadataTableId: this.tableId,
           createPools: true,
           replaceExisting: false,
+          importType: this.effectiveImportType(),
           onProgress: (_progress: number) => {}
         }
       ).subscribe({
@@ -708,6 +719,11 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
     }
   }
 
+  setIncludeAnnotationTool(include: boolean): void {
+    this.includeAnnotationTool.set(include);
+    localStorage.setItem(ANNOTATION_TOOL_PREFERENCE, String(include));
+  }
+
   exportToSdrf(format: 'sdrf' | 'excel' = 'sdrf'): void {
     if (format === 'excel') {
       this.openExcelExportModal();
@@ -725,7 +741,8 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
       metadataTableId: this.tableId,
       metadataColumnIds: columnIds,
       sampleNumber: table.sampleCount || 1,
-      includePools: false
+      includePools: false,
+      includeAnnotationTool: this.includeAnnotationTool()
     };
 
     this.asyncTaskService.queueSdrfExport(request).subscribe({
