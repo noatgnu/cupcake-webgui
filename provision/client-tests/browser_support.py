@@ -157,6 +157,8 @@ class Screen:
         if LOCAL_BUILD and cupcake and base_url.rstrip("/") == cupcake:
             origin = "{0.scheme}://{0.netloc}".format(urlsplit(cupcake))
             self.context.route(origin + "/**", local_build_route(LOCAL_BUILD, origin))
+            if browser.browser_type.name == "chromium":
+                self.context.grant_permissions(["local-network-access"])
         if access:
             self.context.add_init_script(TOKENS_SCRIPT % (json.dumps(access), json.dumps(refresh)))
         self.page = self.context.new_page()

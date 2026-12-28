@@ -28,11 +28,11 @@ import {
   MetadataColumnAutofillModal,
   MetadataColumnAutofillConfig,
   MetadataColumnHistoryModal,
-  ColumnHistoryModalConfig
+  ColumnHistoryModalConfig,
+  loadIncludeAnnotationTool,
+  saveIncludeAnnotationTool
 } from '@noatgnu/cupcake-vanilla';
 import { ToastService, MetadataExportRequest, MetadataValidationConfig, SiteConfigService, ConfirmDialogService } from '@noatgnu/cupcake-core';
-
-const ANNOTATION_TOOL_PREFERENCE = 'cupcake.sdrfExport.includeAnnotationTool';
 
 @Component({
   selector: 'app-metadata-table-editor',
@@ -63,7 +63,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
   columnFilter = signal('');
   staffOnlyFilter = signal<'all' | 'user' | 'staff'>('all');
   importScope = signal<'both' | 'user_metadata'>('both');
-  includeAnnotationTool = signal(localStorage.getItem(ANNOTATION_TOOL_PREFERENCE) === 'true');
+  includeAnnotationTool = signal(loadIncludeAnnotationTool());
   selectedColumnIds = signal<Set<number>>(new Set());
 
   userColumns = computed(() => {
@@ -721,7 +721,7 @@ export class MetadataTableEditor implements OnInit, OnDestroy {
 
   setIncludeAnnotationTool(include: boolean): void {
     this.includeAnnotationTool.set(include);
-    localStorage.setItem(ANNOTATION_TOOL_PREFERENCE, String(include));
+    saveIncludeAnnotationTool(include);
   }
 
   exportToSdrf(format: 'sdrf' | 'excel' = 'sdrf'): void {

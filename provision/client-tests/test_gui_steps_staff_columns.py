@@ -85,5 +85,15 @@ def test_marking_staff_only_columns_and_choosing_what_an_import_fills(admin_cupc
         expect(scope).to_be_visible()
         tab.step("staff-columns-03-import-scope", "Staff choose whether an import fills all columns or only the "
                                                   "submitter columns")
+        tab.page.keyboard.press("Escape")
+        expect(scope).to_be_hidden()
+        editor.locator("button[title='Export']").click()
+        annotation_tool = editor.locator("#includeAnnotationTool")
+        expect(annotation_tool).to_be_visible()
+        if not annotation_tool.is_checked():
+            editor.locator("label[for='includeAnnotationTool']").click()
+        expect(annotation_tool).to_be_checked()
+        tab.step("sdrf-export-annotation-tool", "With Name Cupcake in the SDRF on, the exported file records Cupcake "
+                                                "and its version in comment[sdrf annotation tool]")
     finally:
         api.delete(api_url + f"instrument-jobs/{job['id']}/", timeout=60)

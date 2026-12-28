@@ -68,12 +68,17 @@ def test_creating_a_metadata_table_and_filling_it_from_an_sdrf_file(owner_vanill
 
         tab.page.get_by_role("button", name="Export").first.click()
         expect(tab.page.get_by_text("Export as SDRF").filter(visible=True)).to_be_visible()
-        tab.step("table-08-export-menu", "Exporting the table as SDRF or Excel")
+        annotation_tool = tab.page.locator("#includeAnnotationTool")
+        if not annotation_tool.is_checked():
+            tab.page.locator("label[for='includeAnnotationTool']").click()
+        expect(annotation_tool).to_be_checked()
+        tab.step("table-08-export-menu", "Exporting the table as SDRF or Excel, with Cupcake named in the SDRF file")
         with tab.page.expect_download(timeout=120000) as download:
             tab.page.get_by_text("Export as SDRF").filter(visible=True).click()
         with open(download.value.path(), encoding="utf-8") as handle:
             exported = handle.read()
         assert "hepatocellular carcinoma" in exported and "kidney-1" in exported, "the exported SDRF lost samples"
+        assert "comment[sdrf annotation tool]" in exported.splitlines()[0], "the exported SDRF does not name Cupcake"
     finally:
         for table in results(owner.get(api_url + "metadata-tables/", params={"search": name, "limit": 10}, timeout=30)):
             if table.get("name") == name:
