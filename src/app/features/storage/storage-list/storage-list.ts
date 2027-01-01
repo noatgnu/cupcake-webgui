@@ -541,7 +541,7 @@ export class StorageList implements OnInit {
   }
 
   copyReagentShareLink(storedReagent: StoredReagent): void {
-    const url = `${window.location.origin}/storage/${storedReagent.storageObject}?reagentId=${storedReagent.id}`;
+    const url = `${window.location.origin}/#/storage/${storedReagent.storageObject}?reagentId=${storedReagent.id}`;
     navigator.clipboard.writeText(url).then(() => {
       this.toastService.success('Share link copied to clipboard');
     }).catch(err => {
